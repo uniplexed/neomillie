@@ -29,7 +29,8 @@ Die Namen der Einstellungen stehen hier auf Englisch, so wie der Pocket sie anze
 
 Lade die beiden Zip-Dateien von [Releases](https://github.com/uniplexed/neomillie/releases) herunter und entpacke beide
 ins Hauptverzeichnis der SD-Karte. Gleichnamige Ordner führst du dabei zusammen. Danach legst du deine eigenen Dateien
-dazu.
+dazu. Wenn du noch nie einen Neo-Geo-Core eingerichtet hast, führt [Getting started](getting-started.md) von einer leeren
+Karte bis zu einem Modulspiel, auf Englisch.
 
 Für Cartridge-Spiele, in `Assets/ng/common/`:
 

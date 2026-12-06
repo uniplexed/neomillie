@@ -27,7 +27,8 @@ Los nombres de los ajustes aparecen aquí en inglés, tal como los muestra la Po
 ## Qué necesitas
 
 Descarga los dos zips de [Releases](https://github.com/uniplexed/neomillie/releases) y descomprime cada uno en la raíz de
-la tarjeta SD, combinando las carpetas. Después añade tus propios ficheros.
+la tarjeta SD, combinando las carpetas. Después añade tus propios ficheros. Si nunca has preparado un core de Neo Geo, [Getting started](getting-started.md)
+va de una tarjeta vacía a un juego de cartucho, en inglés.
 
 Para juegos de cartucho, en `Assets/ng/common/`:
 

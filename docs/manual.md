@@ -26,7 +26,8 @@ supply your own.
 ## What you need
 
 Download the two zips from [Releases](https://github.com/uniplexed/neomillie/releases) and unzip each to the root of the
-SD card, merging folders. Then add your own files.
+SD card, merging folders. Then add your own files. If you have never set up a Neo Geo core, [Getting started](getting-started.md) goes from
+an empty card to a cartridge game, in English.
 
 For cartridge games, in `Assets/ng/common/`:
 

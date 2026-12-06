@@ -28,7 +28,8 @@ I nomi delle impostazioni compaiono qui in inglese, così come li mostra il Pock
 ## Cosa ti serve
 
 Scarica i due zip da [Releases](https://github.com/uniplexed/neomillie/releases) e decomprimili entrambi nella radice
-della scheda SD, unendo le cartelle. Poi aggiungi i tuoi file.
+della scheda SD, unendo le cartelle. Poi aggiungi i tuoi file. Se non hai mai preparato un core Neo Geo, [Getting started](getting-started.md) va da una
+scheda vuota a un gioco su cartuccia, in inglese.
 
 Per i giochi su cartuccia, in `Assets/ng/common/`:
 

@@ -28,7 +28,8 @@ Les noms des réglages apparaissent ici en anglais, tels que la Pocket les affic
 ## Ce dont vous avez besoin
 
 Téléchargez les deux fichiers zip depuis [Releases](https://github.com/uniplexed/neomillie/releases) et décompressez
-chacun à la racine de la carte SD, en fusionnant les dossiers. Ajoutez ensuite vos propres fichiers.
+chacun à la racine de la carte SD, en fusionnant les dossiers. Ajoutez ensuite vos propres fichiers. Si vous n'avez jamais préparé de core Neo Geo,
+[Getting started](getting-started.md) va d'une carte vide à un jeu en cartouche, en anglais.
 
 Pour les jeux sur cartouche, dans `Assets/ng/common/` :
 

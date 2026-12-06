@@ -53,7 +53,8 @@ No ROMs are included. Put these in Assets/ng/common/ on the SD card:
 
 The game list in Assets/ng/{core}/ is generated from MiSTer's romsets.xml (NeoGeo_MiSTer, GPL), with the V2 masks of the
 JSON set by terminator2k2 and Timothee Groleau. The core's JSON files follow those of Mazamars312's Neo Geo Overdrive.
-Saves go to Saves/ng/{core}/.
+Memory cards go to Saves/ng/{core}/, the MVS backup RAM to Saves/ng/common/backup.bak.
+Step by step, from an empty card to a game: https://github.com/uniplexed/neomillie/blob/main/docs/getting-started.md
 
 The Pocket lists every supported game. To list only the games on the card, run uniplexed-NeoMillie-games.py from the
 card's root with Python 3.8 or newer; run it again after adding games or a new version, and with --all to list every game.

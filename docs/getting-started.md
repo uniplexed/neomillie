@@ -35,8 +35,8 @@ extension:
         mslug/
             prom  srom  m1rom  vroma0  crom0
 
-Games with a second program ROM also have `prom1`. Garou, The King of Fighters 2003 and the Metal Slug 3 family are
-some of them.
+Games with a second program ROM also have `prom1`. Garou, The King of Fighters 2003 and Metal Slug 3 are some of
+them.
 
 To find the folder name for a game:
 

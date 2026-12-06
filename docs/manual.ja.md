@@ -24,7 +24,7 @@ NeoMillie は、Analogue Pocket でネオジオのゲームを遊ぶためのコ
 
 ## 必要なもの
 
-[Releases](https://github.com/uniplexed/neomillie/releases) から2つの zip をダウンロードし、それぞれを SD カードのルートに展開して、フォルダーを統合してください。そのあと、ご自身のファイルを追加します。
+[Releases](https://github.com/uniplexed/neomillie/releases) から2つの zip をダウンロードし、それぞれを SD カードのルートに展開して、フォルダーを統合してください。そのあと、ご自身のファイルを追加します。Neo Geo のコアを初めて準備する場合は、[Getting started](getting-started.md)（英語）が空のカードからカートリッジのゲームまでを案内します。
 
 カートリッジのゲームには、`Assets/ng/common/` に次のファイルを置きます。
 
