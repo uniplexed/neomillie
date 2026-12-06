@@ -47,7 +47,7 @@ Older versions: the [changelog](docs/changelog.md) has 0.6.0, the disc converter
 
 Download the two core zips, `uniplexed.NeoMillie_<version>.zip` and `uniplexed.NeoMillieCD_<version>.zip`, from
 [Releases](https://github.com/uniplexed/neomillie/releases) and unzip each to the root of the SD card, merging folders.
-Then add your own files.
+Then add your own files. New to this? [Getting started](docs/getting-started.md) goes from an empty card to a game.
 
 Cartridges go in `Assets/ng/common/`:
 
