@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo/neomillie.svg" alt="Millie, the NeoMillie logo" width="160"></p>
+<p align="center"><img src="docs/img/neomillie-both.svg" alt="Millie, the NeoMillie logo, between a Neo Geo CD and a Neo Geo AES" width="320"></p>
 
 # NeoMillie
 
