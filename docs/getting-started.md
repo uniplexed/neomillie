@@ -65,16 +65,17 @@ On the Pocket open openFPGA, then Neo Geo, and pick a game. If it stops with an 
 from the game's folder. `PROG` is `prom`, `PROG1` is `prom1`, `SROM` is `srom`, `MROM` is `m1rom`, `VROM` is `vroma0` and
 `CROM` is `crom0`.
 
-## If you build the game list yourself
+## If you want the game list without the zip
 
-Most people can skip this. `tools/make_game_jsons.py` builds the JSON files from the `romsets.xml` of the
-`upstream/NeoGeo_MiSTer` submodule, and `tools/package.py` puts them in the zip:
+Most people can skip this. The JSON files come from `tools/make_game_jsons.py`, which reads the `romsets.xml` of the
+`upstream/NeoGeo_MiSTer` submodule. `tools/package.py` normally calls it, but it also needs a built bitstream. To write
+only the JSON files, from the repository root:
 
     git submodule update --init upstream/NeoGeo_MiSTer
-    python tools/package.py neogeo <version>
+    python -c "import sys, pathlib; sys.path.insert(0, 'tools'); from make_game_jsons import json_files; d = pathlib.Path('games'); d.mkdir(exist_ok=True); [(d / n).write_bytes(b) for n, b in json_files()]"
 
-The JSON files end up in `dist/` under `Assets/ng/uniplexed.NeoMillie/`. No ROM is read or needed. The sets the XML
-describes as MAME file lists are left out, because the slots cannot load them.
+That writes 266 files to `games/`; copy them to `Assets/ng/uniplexed.NeoMillie/`. No ROM is read or needed. The sets the
+XML describes as MAME file lists are left out, because the slots cannot load them.
 
 ## More
 
