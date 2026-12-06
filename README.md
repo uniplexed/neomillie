@@ -7,8 +7,9 @@
 <p align="center">NeoMillie is free. If it is useful to you, <a href="https://www.paypal.com/donate/?hosted_button_id=A72RAVHX98628">a donation</a> helps keep it going.</p>
 
 NeoMillie plays Neo Geo AES, MVS and CD games on the Analogue Pocket, as two openFPGA cores. The console's chips are MiSTer's Neo Geo RTL,
-ported with a new hardware layer for the Pocket: the loader, the memory chips, video, audio and the menu. The CD core also
-rebuilds in hardware the CD drive that MiSTer runs as software, since the Pocket has no disc drive.
+ported with a new hardware layer for the Pocket: the loader, the memory chips, video, audio and the menu. This layer
+replaces what MiSTer's ARM processor does in software, since the Pocket has no ARM coprocessor. For the same reason the CD
+core rebuilds in hardware the CD drive that MiSTer runs as ARM software.
 
 | Core | What it runs |
 |---|---|
