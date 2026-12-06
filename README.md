@@ -49,16 +49,22 @@ Download the two core zips, `uniplexed.NeoMillie_<version>.zip` and `uniplexed.N
 [Releases](https://github.com/uniplexed/neomillie/releases) and unzip each to the root of the SD card, merging folders.
 Then add your own files.
 
-Cartridges, in `Assets/ng/common/`: `uni-bios_4_0.rom`, `000-lo.lo`, `sfix.sfix`, and one folder per game in the Darksoft
-layout. ROMs and BIOS you already use with the Neo Geo Overdrive core work as they are. On the Pocket open openFPGA, then
-Neo Geo, and pick a game. The [manual](docs/manual.md#cartridge-games) says what goes in each game's folder and how to
-find its name. MAME zips and `.neo` files do not work. The list shows every supported game; to list only the games on
-your card, run `uniplexed-NeoMillie-games.py` from the card's root (see the
-[manual](docs/manual.md#listing-only-your-games)).
+Cartridges go in `Assets/ng/common/`:
 
-Discs, in `Assets/ngcd/common/`: `uni-bioscd.rom` (the UniBIOS CD, 524,288 bytes), `000-lo.lo`, and one folder per disc
-with its `.cue` and `.bin`. On the Pocket open openFPGA, then Neo Geo CD, then NeoMillieCD, and pick the `.cue` on the Disc
-entry of Core Settings.
+- The BIOS and system files, `uni-bios_4_0.rom`, `000-lo.lo` and `sfix.sfix`, go directly in that folder.
+- The game ROMs go in the same folder, one subfolder per game, in the Darksoft layout.
+
+The ROMs and BIOS you already use with the Neo Geo Overdrive core work as they are. On the Pocket open openFPGA, then
+Neo Geo, and pick a game. The [manual](docs/manual.md#cartridge-games) says what goes in each game's folder and how to
+find its name. The list shows every supported game; to list only the games on your card, run
+`uniplexed-NeoMillie-games.py` from the card's root (see the [manual](docs/manual.md#listing-only-your-games)).
+
+Discs go in `Assets/ngcd/common/`:
+
+- The BIOS and system files, `uni-bioscd.rom` (the UniBIOS CD, 524,288 bytes) and `000-lo.lo`, go directly in that folder.
+- The games go in the same folder, one subfolder per disc, each with its `.cue` and `.bin`.
+
+On the Pocket open openFPGA, then Neo Geo CD, then NeoMillieCD, and pick the `.cue` on the Disc entry of Core Settings.
 
 > **Load the `.cue` of a disc made with the NeoMillieCD Converter.** The Disc entry lists only `.cue` files, and the `.cue`
 > is what makes the music play correctly in every game. If your disc is not already a `.cue` with one `.bin`, convert it
