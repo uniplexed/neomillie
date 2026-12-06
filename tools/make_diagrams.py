@@ -113,7 +113,7 @@ def cd():
     # fetch (or with Turbo its ring) reads them from the Pocket and hands them to the decoder and the sound
     d.row("THE CD DRIVE, REBUILT", [
         ("dec", "cd", "Decoder", ["offers each data sector to", "the 68K, which copies it", "into memory"]),
-        ("fetch", "cd", "Sector fetch", ["reads sectors five ahead of", "the drive; with CD Turbo 4x,", "256 in a ring in SDRAM"]),
+        ("fetch", "cd", "Sector fetch", ["reads sectors five ahead of", "the drive; with Fast Loading,", "256 in a ring in SDRAM"]),
         ("drive", "cd", "Drive model", ["seeks, plays and answers the", "BIOS; 1x or 2x by CD/CDZ,", "up to 4x by Turbo"]),
         ("mount", "cd", "Disc mount", ["reads the CUE: the tracks,", "data or audio, and where", "each one starts"]),
     ])
@@ -121,7 +121,7 @@ def cd():
     d.down("os", "mount", x=d.pos["os"][0] + d.pos["os"][2] - 30, x2=d.centre("mount"), label="the CUE")
     d.left("mount", "drive"); d.left("drive", "fetch"); d.left("fetch", "dec")
     d.row("THE CONSOLE", [
-        ("cpu", "con", "68K processor", ["runs the BIOS and the game,", "reads the buttons; 12, 16", "or 24 MHz by 68K Clock"]),
+        ("cpu", "con", "68K processor", ["runs the BIOS and the game,", "reads the buttons; 12, 16", "or 24 MHz by CPU Overclock"]),
         ("vid", "con", "Video chip", ["draws the sprites and the", "text layer, line by line"]),
         ("pic", "out", "Picture out", ["304 or 320 wide, PAL,", "position, and the scaler's", "aspect ratio"]),
         ("snd", "con", "Sound", ["Z80 processor and YM2610:", "FM and samples, plus the", "disc's music"]),
@@ -144,7 +144,7 @@ def cart():
     d = Diagram("The parts of NeoMillie", "The Pocket's side, the console with its cartridge and the memory chips of the cartridge core, and what passes between them.")
     pocket_row(d, ["BIOS, a folder of ROM files", "per game, save files"], ["the game's entry says which", "file goes to which chip"])
     d.row("THE CONSOLE AND ITS CARTRIDGE", [
-        ("cpu", "con", "68K processor", ["runs the BIOS and", "the game, reads the", "buttons; 12, 16 or", "24 MHz by 68K Clock"]),
+        ("cpu", "con", "68K processor", ["runs the BIOS and", "the game, reads the", "buttons; 12, 16 or", "24 MHz by CPU Overclock"]),
         ("chips", "con", "Cartridge chips", ["bank switching and", "protection (SMA, PVC,", "CMC), as a game needs"]),
         ("vid", "con", "Video chip", ["draws the sprites", "and the text layer,", "line by line"]),
         ("pic", "out", "Picture out", ["304 or 320 wide,", "PAL, position and", "aspect ratio"]),

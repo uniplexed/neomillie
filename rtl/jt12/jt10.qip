@@ -1,4 +1,4 @@
-# jt10 as NeoGeo_MiSTer's rtl/jt12, with jotego's CSM timing (jt12 a91e893) and the timer flag and SSG release of a779100 in the files of rtl/jt12
+# jt10 as NeoGeo_MiSTer's rtl/jt12, with jotego's CSM timing (jt12 a91e893), the timer flag and SSG release of a779100, the ADPCM-B fetch on cen of dc9be7c and the counter restart on reset release of aad286d in the files of rtl/jt12
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt10.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_rst.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) jt12_mmr.v ]
@@ -15,7 +15,7 @@ set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../u
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_exprom.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) jt12_kon.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_lfo.v ]
-set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_div.v ]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) jt12_div.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_mod.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_op.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_csr.v ]
@@ -50,7 +50,7 @@ set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../u
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_cnt.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_dbrom.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_drvA.v ]
-set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_drvB.v ]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) jt10_adpcm_drvB.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_gain.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_cen_burst.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) ../../upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_div.v ]

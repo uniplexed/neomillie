@@ -63,6 +63,11 @@ The Pocket does not load an `interact.json` of 12,465 bytes: "Load error in inte
 with no white space, 4,061 bytes, loads, and so does one of 11,547 bytes. Analogue's documentation does not give the limit.
 The release package now writes the file with no white space.
 
+### NeoMillie 0.6.1, 2026-12-06
+
+The release package, with save states and the renamed menu items, passed the owner's run on the Pocket: all ok, reported by the
+owner. Save states were tried with Art of Fighting 3.
+
 ### 68K wait counter
 
 Read from the save file, one opening of the core per game, each left with Quit, read lag none, last error 0. With the memory
@@ -141,6 +146,13 @@ program that keeps the interrupt open from one sector to the next now gets them 
 Metal Slug and Metal Slug 2 feel slower on CD than on the AES core, with more slowdown only under heavy load, and the music and
 sound differ slightly.
 
+### NeoMillieCD 0.6.1, 2026-12-06
+
+The release package, with save states, Fast Loading on by default and the renamed menu items, passed the owner's run on the
+Pocket: all ok, reported by the owner. Save states were tried with The King of Fighters '99 and Pulstar; a state takes about
+30 seconds. Fast Loading was run with The King of Fighters '98 and '95 and with Samurai Shodown RPG (combat and saving ok), and
+the CDZ runs at 2x were closed the same day. The Disc entry then listed `.cue` and `.bin`; the package lists only `.cue`.
+
 ### BIOS and console model
 
 The core sets the UniBIOS's console model from CD/CDZ: a top loader with it off, a CDZ with it on, whatever the UniBIOS's own
@@ -167,6 +179,8 @@ On the 5CEBA4F23C8, of 18,480 ALMs and 308 M10K, with a budget of 16,600 ALMs an
 | NeoMillieCD 0.5.3 | 11,527 | 281 |
 | NeoMillie 0.6.0 | 9,246 | 280 |
 | NeoMillieCD 0.6.0 | 12,846 | 281 |
+| NeoMillie 0.6.1, with save states | 11,807 | 273 |
+| NeoMillieCD 0.6.1, with save states | 16,076 | 276 |
 
 ---
 

@@ -1,14 +1,14 @@
 # Memory on the Analogue Pocket
 
-How NeoMillie (cartridges) and NeoMillieCD (Neo Geo CD) use the Pocket's memories, and the timing numbers behind them.
-Everything here comes from the RTL in this repository: `rtl/pocket/mem_map.svh` for the addresses,
-`rtl/pocket/pocket_mem_mux.sv` for who gets each chip, and the three controllers named below.
+How NeoMillie (cartridges) and NeoMillieCD (Neo Geo CD) use the Pocket's memories, and the timing behind it. The
+addresses are in `rtl/pocket/mem_map.svh`, who gets each chip is in `rtl/pocket/pocket_mem_mux.sv`, and the three
+controllers are named below.
 
 ![Memory layout of both cores](memory-layout.svg)
 
 ![Neo Geo components and the Pocket memories they use in each mode](memory-components.svg)
 
-[memory-architecture.html](memory-architecture.html), a page to open in a browser, sets the Pocket layout beside MiSTer's, core by core.
+[memory-architecture.html](memory-architecture.html), to open in a browser, compares the Pocket layout with MiSTer's, core by core.
 
 ## The chips
 
@@ -108,7 +108,7 @@ The sample must come after the chip's tAA of 70 ns plus 11.22 ns of pads and boa
 The minimum the controller accepts is 4, or OE# is never low. Static timing checks the delay from registers to pads, not the chip, so a
 met timing report says nothing about whether a lower value reads correctly.
 
-The release stays at 8 because it is the only value inside the data sheet, and lowering it did not help. Measured during development, Metal Slug X, first
+The release stays at 8 because it is the only value inside the data sheet and lowering it did not help. Measured during development, Metal Slug X, first
 mission, one play each, with the layout before the split above: `RD_WAIT` 8 lost 2.019% of the 68K's clocks and 7 lost 2.068%. One play of each cannot separate
 a difference that small.
 
@@ -152,7 +152,7 @@ The cart core picks the game in slot 0, so its card has one file per game. The C
 
 ## Measuring
 
-The 68K wait counter (`rtl/test/wait_counter.sv`) counts the clocks the 68K loses waiting for CRAM0. It is a development tool, not part of the released cores, and the figures on this page come from it.
+The 68K wait counter (`rtl/test/wait_counter.sv`) counts the clocks the 68K loses waiting for CRAM0. It is a development tool that the released cores leave out, and the figures on this page come from it.
 
 Benches, each `python tools/sim.py <name>`: `mem` the mux and the layouts against models of the chips, `apf` the loader and saves, `top` and `topcd` each core whole, `contention` an estimate of the waits for each layout, from a model of the traffic, always passing.
 

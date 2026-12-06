@@ -11,7 +11,7 @@ image_bytes(platform) is the file Platforms/_images/ng.bin or ngcd.bin, in Analo
 (tools/make_icon.py): 521 x 165 pixels of 16 bits, brightness byte first, then 0, stored rotated 90 degrees
 counter-clockwise; 0 is the menu, 255 full ink. Isometric pixel art drawn here, on a grid of 2 x 2 pixels: Millie
 sits next to a cartridge for ng and a disc for ngcd. Each object is a small voxel model, seen along (1, 1, 1).
---png writes build/platform_images.png, decoded back from those bytes, to see them.
+--png writes build/platform_images.png, decoded back from those bytes and inverted as the Pocket shows them.
 """
 from functools import lru_cache
 import math
@@ -204,15 +204,17 @@ def render(model, size):
 
 
 def scene(model, size):
-    """Millie and the object side by side, the pair centred."""
+    """Millie and the object side by side, Millie leftmost; centred() places the pair."""
     art = render(model, size)
     lit = [x for r in art for x, v in enumerate(r) if v]
     left, right = min(lit), max(lit)
     x0 = (GRID_W - (MILLIE_W - OVERLAP + right - left + 1)) // 2
     dx = x0 + MILLIE_W - OVERLAP - left
     art = [([0] * dx + r[:GRID_W - dx]) if dx >= 0 else r[-dx:] + [0] * -dx for r in art]
-    y0 = GRID_H - len(MILLIE) - 2
-    for y in (GRID_H - 2, GRID_H - 1):      # her shadow
+    # her feet on the object's ground line (its lowest solid row), leaving two rows below for her shadow
+    feet = min(max(y for y, r in enumerate(art) if any(solid(r, x) for x in range(GRID_W))), GRID_H - 3)
+    y0 = feet - len(MILLIE) + 1
+    for y in (feet + 1, feet + 2):          # her shadow
         for x in range(x0 + 4, x0 + MILLIE_W):
             if (x + y) % 2 == 0:
                 art[y][x] = 80
@@ -226,10 +228,33 @@ def scene(model, size):
     return art
 
 
+def solid(r, x, step=1):
+    """Lit and not a dot of the dithered shadows (80 with nothing either side), which the eye leaves out when it centres."""
+    return r[x] and not (r[x] == 80 and (x < step or not r[x - step]) and (x + step >= len(r) or not r[x + step]))
+
+
+def box_x(art):
+    """First and last solid columns: Millie's left edge and the object's right one."""
+    xs = [x for r in art for x in range(GRID_W) if solid(r, x)]
+    return min(xs), max(xs)
+
+
+def centred(art, millie_x):
+    """The art centred down, and across with Millie's left edge at millie_x."""
+    ys = [y for y, r in enumerate(art) if any(r)]
+    dx = millie_x - box_x(art)[0]
+    dy = (GRID_H - 1 - max(ys) - min(ys)) // 2
+    return [[art[y - dy][x - dx] if 0 <= y - dy < GRID_H and 0 <= x - dx < GRID_W else 0 for x in range(GRID_W)]
+            for y in range(GRID_H)]
+
+
 @lru_cache(maxsize=None)
 def pixels(platform):
     """Rows of brightness values, top to bottom, not yet rotated."""
-    art = scene(*{"ng": (aes_cart, CART_SIZE), "ngcd": (disc_up, DISC_SIZE)}[platform])
+    # Millie stands in the same column in both images, the mean of where centring each pair would put her
+    arts = {p: scene(*m) for p, m in {"ng": (aes_cart, CART_SIZE), "ngcd": (disc_up, DISC_SIZE)}.items()}
+    millie_x = round(sum((GRID_W - 1 - r + l) / 2 for l, r in map(box_x, arts.values())) / len(arts))
+    art = centred(arts[platform], millie_x)
     rows = [[0] * WIDTH for _ in range(HEIGHT)]
     for j, r in enumerate(art):
         for i, v in enumerate(r):
@@ -267,12 +292,19 @@ def selfcheck():
     ng, cd = image_bytes("ng"), image_bytes("ngcd")
     assert len(ng) == len(cd) == WIDTH * HEIGHT * 2 == 171930
     assert ng != cd and set(ng[1::2]) == set(cd[1::2]) == {0}
+    lefts = []
     for p, data in (("ng", ng), ("ngcd", cd)):
         rows = decode(data)
         assert [tuple(r) for r in rows] == list(pixels(p))                          # the rotation undoes
         assert set(data[0::2]) <= set(PALETTE) and len(set(data[0::2])) > 4, p
         lit = [x for r in rows for x, v in enumerate(r) if v]
         assert min(lit) >= 40 and WIDTH - 1 - max(lit) >= 40, p                     # it fits, with a margin
+        xs = [x for r in rows for x in range(WIDTH) if solid(r, x, 2)]
+        assert abs(min(xs) - (WIDTH - 1 - max(xs))) <= 30, p                        # the figures about centred across
+        lefts.append(min(xs))
+        ys = [y for y, r in enumerate(rows) if any(r)]
+        assert abs(ys[0] - (HEIGHT - 1 - ys[-1])) <= 3, p                           # and down
+    assert lefts[0] == lefts[1]                                                     # Millie in the same column
     assert ng[:HEIGHT * 2] == bytes(HEIGHT * 2)                                     # the art's last column is off
     assert png([[0, 255]]).startswith(b"\x89PNG")
 
@@ -282,7 +314,8 @@ def main(argv):
         selfcheck()
         print("make_platform_image: ok")
     elif argv == ["--png"]:
-        rows = decode(image_bytes("ng")) + [[128] * WIDTH] + decode(image_bytes("ngcd"))
+        # inverted, as the Pocket's light menu shows it: 0 is the menu, 255 dark ink
+        rows = [[255 - v for v in r] for r in decode(image_bytes("ng")) + [[128] * WIDTH] + decode(image_bytes("ngcd"))]
         out = pathlib.Path(__file__).resolve().parent.parent / "build" / "platform_images.png"
         out.write_bytes(png(rows))
         print(out)

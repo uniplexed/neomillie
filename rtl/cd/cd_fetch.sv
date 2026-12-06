@@ -36,12 +36,20 @@
 // step. A request in flight at a seek is not cancelled: cdd_drive asks for the next only after req_done.
 // disc_present (CLK_48M, the one view neogeo_pocket.sv takes of cd_mount's and gives cdd_drive too) low empties the
 // bank, and a stream not begun does not begin. fr_offset's multiply by 2,352 is shift-adds over two clocks.
+//
+// Save states: this module is in the save state netlist, cd_host and its bank are not. A loaded state brings back the
+// tags and fr_req of the save while the bank and fr_done have moved on, so resync (one clock after every release,
+// core_top.v) empties the bank's tags, lines fr_req up with fr_done and drops a read in flight: a request waiting on
+// one looks again and reads its sector anew. A stream under way is left to finish. After a save it only costs reads.
+// cd_ring shares fr_req and fr_done (their sum, neogeo_pocket.sv): it keeps its toggle, so this one alone lines the
+// sum up.
 module cd_fetch #(
     parameter int WORD_CLKS = 20            // CLK_48M per streamed word: ioctl_wr_x is 16 wide
 ) (
     input             CLK_48M,
     input             nRESET,
     input             disc_present,
+    input             resync,           // a save state's release: forget the bank and the read in flight
     // cdd_drive
     input      [23:0] req_lba,
     input             req_audio,
@@ -314,6 +322,16 @@ always @(posedge CLK_48M) begin
         valid   <= 0;
         pf_left <= 0;
         if (fbusy) fabandon <= 1;
+    end
+
+    if (resync) begin
+        valid    <= 0;
+        pf_left  <= 0;
+        fbusy    <= 0;
+        fabandon <= 0;
+        fr_req   <= fr_done;
+        if (state == S_WAIT_F || ((state == S_OFF1 || state == S_OFF2 || state == S_OFF3) && !pf_issue)) state <= S_LOOK;
+        else if (state == S_OFF1 || state == S_OFF2 || state == S_OFF3) state <= S_IDLE;
     end
 end
 

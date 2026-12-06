@@ -1,0 +1,10 @@
+# T80pa alone, as a netlist of LUTs and flops for tools/ss_gen.py: yosys does not read VHDL (tools/build.py runs this)
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CEBA4F23C8
+set_global_assignment -name TOP_LEVEL_ENTITY T80pa
+set_global_assignment -name QIP_FILE ../../upstream/NeoGeo_MiSTer/rtl/cpu/T80/T80.qip
+set_global_assignment -name AUTO_CARRY_CHAINS OFF
+set_global_assignment -name AUTO_SHIFT_REGISTER_RECOGNITION OFF
+set_global_assignment -name AUTO_RAM_RECOGNITION OFF
+set_global_assignment -name AUTO_ROM_RECOGNITION OFF
+set_global_assignment -name DSP_BLOCK_BALANCING "LOGIC ELEMENTS"

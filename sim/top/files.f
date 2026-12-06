@@ -46,7 +46,7 @@ upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_eg_ctrl.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_exprom.v
 rtl/jt12/jt12_kon.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_lfo.v
-upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_div.v
+rtl/jt12/jt12_div.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_mod.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_op.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/jt12_csr.v
@@ -80,7 +80,7 @@ upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcmb_gain.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_cnt.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_dbrom.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_drvA.v
-upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_drvB.v
+rtl/jt12/jt10_adpcm_drvB.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_gain.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_cen_burst.v
 upstream/NeoGeo_MiSTer/rtl/jt12/hdl/adpcm/jt10_adpcm_div.v

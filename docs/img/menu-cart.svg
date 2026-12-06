@@ -14,10 +14,10 @@ svg{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
 <text class="g" x="56" y="79">SYSTEM</text>
 <circle class="n" cx="33" cy="99" r="10"/><text class="nt" x="33" y="103" text-anchor="middle">1</text><text class="i" x="56" y="104">Reset Core</text><text class="v" x="538" y="104" text-anchor="end"></text>
 <circle class="n" cx="33" cy="125" r="10"/><text class="nt" x="33" y="129" text-anchor="middle">2</text><text class="i" x="56" y="130">AES/MVS</text><text class="v" x="538" y="130" text-anchor="end">On</text>
-<circle class="n" cx="33" cy="151" r="10"/><text class="nt" x="33" y="155" text-anchor="middle">3</text><text class="i" x="56" y="156">Region (Reset to apply)</text><text class="v" x="538" y="156" text-anchor="end">From the BIOS</text>
+<circle class="n" cx="33" cy="151" r="10"/><text class="nt" x="33" y="155" text-anchor="middle">3</text><text class="i" x="56" y="156">Region</text><text class="v" x="538" y="156" text-anchor="end">From the BIOS</text>
 <circle class="n" cx="33" cy="177" r="10"/><text class="nt" x="33" y="181" text-anchor="middle">4</text><text class="i" x="56" y="182">MVS DIP</text><text class="v" x="538" y="182" text-anchor="end">Off</text>
 <circle class="n" cx="33" cy="203" r="10"/><text class="nt" x="33" y="207" text-anchor="middle">5</text><text class="i" x="56" y="208">Memory Card Unplugged</text><text class="v" x="538" y="208" text-anchor="end">Off</text>
-<circle class="n" cx="33" cy="229" r="10"/><text class="nt" x="33" y="233" text-anchor="middle">6</text><text class="i" x="56" y="234">68K Clock</text><text class="v" x="538" y="234" text-anchor="end">12 MHz (original)</text>
+<circle class="n" cx="33" cy="229" r="10"/><text class="nt" x="33" y="233" text-anchor="middle">6</text><text class="i" x="56" y="234">CPU Overclock</text><text class="v" x="538" y="234" text-anchor="end">12 MHz (original)</text>
 <text class="g" x="56" y="269">VIDEO</text>
 <circle class="n" cx="33" cy="289" r="10"/><text class="nt" x="33" y="293" text-anchor="middle">7</text><text class="i" x="56" y="294">PAL Output</text><text class="v" x="538" y="294" text-anchor="end">Off</text>
 <circle class="n" cx="33" cy="315" r="10"/><text class="nt" x="33" y="319" text-anchor="middle">8</text><text class="i" x="56" y="320">320/304 H Video Output</text><text class="v" x="538" y="320" text-anchor="end">Off</text>

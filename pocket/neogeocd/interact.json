@@ -54,19 +54,19 @@
                 ]
             },
             {
-                "name": "CD Turbo 4x (beta)",
+                "name": "Fast Loading (beta)",
                 "id": 17,
                 "type": "check",
                 "enabled": true,
                 "persist": true,
                 "address": "0xF0000614",
-                "defaultval": 0,
+                "defaultval": 1,
                 "value": "0x1",
                 "value_off": "0x0",
                 "mask": "0xFFFFFFFE"
             },
             {
-                "name": "68K Clock",
+                "name": "CPU Overclock",
                 "id": 15,
                 "type": "list",
                 "enabled": true,
@@ -88,6 +88,17 @@
                         "name": "24 MHz"
                     }
                 ]
+            },
+            {
+                "name": "Lid Open",
+                "id": 5,
+                "type": "check",
+                "enabled": true,
+                "address": "0xF000060C",
+                "defaultval": 0,
+                "value": "0x1",
+                "value_off": "0x0",
+                "mask": "0xFFFFFFFE"
             },
             {
                 "name": "PAL Output",

@@ -149,10 +149,57 @@ module tb_top;
     // With +fastwd the first release does too, for bring-up.
     bit nrst_d = 0;
     bit fast_first = $test$plusargs("fastwd");
+`ifdef SSLOCK
+    bit ss_wd_poke = 0;
+`endif
     always @(posedge clk48) begin
         nrst_d <= dut.neogeo.nRESET_CORE;
-        if (dut.neogeo.nRESET_CORE && !nrst_d && (releases != 0 || fast_first)) dut.neogeo.B1.WD.WDCNT = 4'hF;
+        if (dut.neogeo.nRESET_CORE && !nrst_d && (releases != 0 || fast_first)) begin
+            dut.neogeo.B1.WD.WDCNT = 4'hF;
+`ifdef SSLOCK
+            ss_wd_poke = 1;
+`endif
+        end
     end
+`ifdef SSLOCK
+    // sim/sslock: the save state netlist beside the core gets the same count, half a clock later. Its flops are written
+    // on every edge (q <= q when idle), so a write at the edge itself races with that and can be lost; watchdog.v writes
+    // WDCNT only when it changes. nRESET stays low until the next BNKB edge either way.
+    // A frozen netlist holds its state for a save or a load, so the bench leaves it alone (sim/ssapf freezes A across
+    // test_reset_core's release).
+    always @(negedge clk48) if (ss_wd_poke) begin
+        ss_wd_poke = 0;
+        if (!dut.neogeo.shadow.ss_freeze) begin
+            dut.neogeo.shadow.ss.B1_WD_WDCNT_3 = 1'b1;
+            dut.neogeo.shadow.ss.B1_WD_WDCNT_2_0 = 3'h7;
+        end
+`ifdef SSXFER
+        if (!dut.neogeo.shadowB.ss_freeze) begin
+            dut.neogeo.shadowB.ss.B1_WD_WDCNT_3 = 1'b1;
+            dut.neogeo.shadowB.ss.B1_WD_WDCNT_2_0 = 3'h7;
+        end
+`endif
+    end
+`endif
+
+`ifdef SSLOCK
+    // sim/sslock runs the real T80 (build/ss/T80pa_vqm.v), which has no counters: its M1 cycles are counted here, and
+    // an NMI as an opcode fetch from 0066h, where the sound program has only its NMI handler.
+    int z80_opcodes = 0, z80_nmis = 0;
+    logic z80_m1_d = 1;
+    always @(posedge clk48) begin
+        z80_m1_d <= dut.neogeo.Z80CPU.cpu.M1_n;
+        if (z80_m1_d && !dut.neogeo.Z80CPU.cpu.M1_n) begin
+            z80_opcodes++;
+            if (dut.neogeo.Z80CPU.cpu.A == 16'h0066) z80_nmis++;
+        end
+    end
+`define Z80_NMIS z80_nmis
+`define Z80_OPCODES z80_opcodes
+`else
+`define Z80_NMIS dut.neogeo.Z80CPU.cpu.nmi_count
+`define Z80_OPCODES dut.neogeo.Z80CPU.cpu.opcode_count
+`endif
 
     // ---- Reset, the work RAM clear ----
     int  releases = 0, setup_rises = 0;
@@ -618,7 +665,7 @@ module tb_top;
               $sformatf("the first fetches are not the vectors from the BIOS: %06x %06x", {first_addr[0], 1'b0}, {first_addr[1], 1'b0}));
         wait_mbox(16'h0006, 40.0);
         check(mbox_log.size() == 6, $sformatf("%0d progress writes, 6 expected", mbox_log.size()));
-        check(dut.neogeo.Z80CPU.cpu.nmi_count == 1, "the Z80 did not take exactly one NMI");
+        check(`Z80_NMIS == 1, "the Z80 did not take exactly one NMI");
         check(vram_replaced == 0, $sformatf("%0d VRAM writes replaced one the LSPC still held", vram_replaced));
         $display("power up: %0d words of the program's progress at t=%0.1f ms", mbox_log.size(), $realtime / 1e6);
     endtask
@@ -905,7 +952,7 @@ module tb_top;
                      st[k].ds_min, st[k].ds_max, st[k].as_ds_max, st[k].dt_min, st[k].dt_max,
                      st[k].latch_min, st[k].latch_max, st[k].stable_min, st[k].rdy_min, st[k].rdy_max);
         end
-        $display("  Z80: %0d opcodes, %0d NMIs. sim time %0.1f ms", dut.neogeo.Z80CPU.cpu.opcode_count, dut.neogeo.Z80CPU.cpu.nmi_count, $realtime / 1e6);
+        $display("  Z80: %0d opcodes, %0d NMIs. sim time %0.1f ms", `Z80_OPCODES, `Z80_NMIS, $realtime / 1e6);
         $display("  VRAM writes: %0d, %0d replaced one still waiting, longest wait %0d CLK_48M", vram_writes, vram_replaced, vram_req_max);
         wait_report();
     endfunction
@@ -951,6 +998,11 @@ module tb_top;
         run("test_sound");
         run("test_inputs");
         run("test_reset_core");
+`ifdef SSAPF
+        // sim/ssapf: the relock's MEM_INIT resets CRAM0's controller, which a load's MVS backup RAM words go through;
+        // on the Pocket no relock can come during a load, so the bench moves the blob first
+        wait ($root.tb_ssapf.xfer_done);
+`endif
         run("test_relock");
         run("test_saves");
         run("test_wait_budget");

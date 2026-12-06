@@ -108,7 +108,7 @@ module tb_cd_fetch;
     );
 
     // ---- DUT ----
-    logic        nRESET = 0, disc_present = 1;
+    logic        nRESET = 0, disc_present = 1, resync = 0;
     logic [23:0] req_lba = 0, req_file_lba = 0;
     logic        req_audio = 0, req_valid = 0;
     logic  [6:0] req_file = 0;
@@ -121,7 +121,7 @@ module tb_cd_fetch;
     wire [0:9][31:0] fc = dbg_fetch;    // data, audio, hit, miss, worst, busy, late, sink at a poll, sink waited, abandoned
 
     cd_fetch dut (
-        .CLK_48M(clk48), .nRESET, .disc_present,
+        .CLK_48M(clk48), .nRESET, .disc_present, .resync,
         .req_lba, .req_audio, .req_file, .req_file_lba, .req_valid, .req_done,
         .fr_req, .fr_slot, .fr_offset, .fr_bank_slot, .fr_done, .fr_err,
         .bank_rd_addr, .bank_rd_q,
@@ -274,6 +274,65 @@ module tb_cd_fetch;
     endtask
 
     // ---- Tests ----
+    // A Load State: cd_fetch is in the save state netlist, cd_host and its bank are not. The bench takes cd_fetch's
+    // state, makes an odd number of host reads (so cd_host's done toggle no longer matches the saved request toggle and
+    // the bank holds other sectors), puts the state back as the engine would, and pulses resync as the engine does on
+    // release. The sectors the saved tags call valid, and a miss after them, must still stream the disc's data
+    task automatic test_load_state_resyncs();
+        realtime t;
+        logic        s_req;
+        logic  [5:0] s_valid;
+        logic  [6:0] s_file [6];
+        logic [23:0] s_lba [6];
+        int          n0, hit_lba = -1;
+        test = "test_load_state_resyncs";
+        request(100, 100, 0, t);
+        wait_done();
+        wait_quiet();
+        s_req = dut.fr_req;
+        s_valid = dut.valid;
+        for (int n = 0; n < 6; n++) begin
+            s_file[n] = dut.tag_file[n];
+            s_lba[n] = dut.tag_lba[n];
+            if (s_valid[n] && s_lba[n] != 100 && hit_lba < 0) hit_lba = int'(s_lba[n]);
+        end
+        check(hit_lba > 0, "no prefetched sector in the saved tags");
+        // After the save: sector 200, its five prefetches, then 201 and the one more prefetch: seven reads
+        n0 = host.log_q.size();
+        request(200, 200, 0, t);
+        wait_done();
+        wait_quiet();
+        request(201, 201, 0, t);
+        wait_done();
+        wait_quiet();
+        check(host.log_q.size() - n0 == 7, $sformatf("%0d host reads after the save, 7 expected", host.log_q.size() - n0));
+        // The load
+        @(posedge clk48);
+        #1;
+        dut.fr_req = s_req;
+        dut.valid = s_valid;
+        for (int n = 0; n < 6; n++) begin
+            dut.tag_file[n] = s_file[n];
+            dut.tag_lba[n] = s_lba[n];
+        end
+        resync = 1;
+        tick();
+        resync = 0;
+        // The game goes on where it was saved
+        request(hit_lba, hit_lba, 0, t);
+        wait_done();
+        repeat (40) @(posedge clk48);
+        check(!fetch_err, "fetch_err set on the saved window's sector");
+        check_sector_in_cache(hit_lba);
+        request(300, 300, 0, t);
+        wait_done();
+        repeat (40) @(posedge clk48);
+        check(!fetch_err, "fetch_err set on a miss after the load");
+        check_sector_in_cache(300);
+        wait_quiet();
+        check(dut.fr_req == fr_done, "fr_req and cd_host's fr_done disagree after the load");
+    endtask
+
     task automatic test_stream_byte_order();
         realtime t;
         int n0 = host.log_q.size(), s0 = streams, w0 = data_wrs;
@@ -709,6 +768,7 @@ module tb_cd_fetch;
             "test_debug_counts":                 test_debug_counts();
             "test_turbo_waits_for_the_unmask":   test_turbo_waits_for_the_unmask();
             "test_turbo_open_interrupt_is_2x":   test_turbo_open_interrupt_is_2x();
+            "test_load_state_resyncs":           test_load_state_resyncs();
             default: $fatal(1, "no test %s", name);
         endcase
         $display("%0s done at %0.1f ms, %0d failures so far", name, $realtime / 1.0e6, errors);
@@ -731,6 +791,7 @@ module tb_cd_fetch;
         run("test_debug_counts");
         run("test_turbo_waits_for_the_unmask");
         run("test_turbo_open_interrupt_is_2x");
+        run("test_load_state_resyncs");
         if (errors != 0) $fatal(1, "%0d failures", errors);
         $display("cd_fetch: %0d tests passed", tests);
         $finish;

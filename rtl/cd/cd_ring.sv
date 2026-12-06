@@ -50,6 +50,7 @@ module cd_ring #(
     input             CLK_48M,
     input             nRESET,
     input             disc_present,
+    input             resync,           // a save state's release: forget the ring and the read in flight, see cd_fetch.sv
     input      [31:0] file_bytes,       // the data file's size: no read past it
     // cdd_drive
     input      [23:0] req_lba,
@@ -363,6 +364,17 @@ always @(posedge CLK_48M) begin
         pending <= 0;
         fill_on <= 0;
         if (fbusy) fabandon <= 1;
+    end
+
+    // A save state's release: the ring is not in the state, nor is cd_host. fr_req stays: cd_fetch lines the pair up
+    if (resync) begin
+        valid    <= 0;
+        pending  <= 0;
+        fill_on  <= 0;
+        fbusy    <= 0;
+        fabandon <= 0;
+        if (state == S_WAIT_F || ((state == S_OFF1 || state == S_OFF2 || state == S_OFF3) && !ffill)) state <= S_LOOK;
+        else if (state == S_OFF1 || state == S_OFF2 || state == S_OFF3) state <= S_IDLE;
     end
 end
 

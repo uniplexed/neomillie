@@ -33,7 +33,7 @@
 // test_reset_core  Reset Core: the program runs again from the BIOS, with PROG RAM as it left it, the disc still in
 // test_turbo       Turbo 4x on, a restart: 4x, the program's steps to 14, every data read into cd_ring's bridge window; then
 //                  off: today's speed and cd_fetch's single sectors again
-// test_cd_settings CD/CDZ, Region and the lid as FF011C reads them, CD/CDZ taken only in reset and a change restarting the core; a held reset reads
+// test_cd_settings CD/CDZ, Region and the lid as FF011C reads them, CD/CDZ taken only in reset, a change of either restarting the core; a held reset reads
 //                  as STOP at LBA 0 in the drive's debug view, with the last status and command kept
 //
 // All along: every read on the 68K bus latches what the memory holds, a CD read never finds its word
@@ -1732,13 +1732,21 @@ module tb_topcd;
         check_settings_file(v, settings_word(1, 1, 2, 0), "CDZ, lid open, JP");
         check(dut.neogeo.dbg_cur_status == 4'h5, $sformatf("lid open: the drive reads %x, not OPEN", dut.neogeo.dbg_cur_status));
         host.bfm.write32(32'hF000_060C, 32'd0);
-        // Region US at once, and CD/CDZ written again unchanged, as the host may do: no reset
+        // Region US: a change restarts the core (0.6.1), with no Reset Enter, and the program reads it after
+        rel = releases;
+        host.bfm.write32(32'hF000_0604, 32'd0);
+        while (nRESET) @(posedge clk74);
+        wait_release(300.0);
+        check(releases == rel + 1, "changing Region did not restart the core");
+        wait_mbox(16'd12, 300.0);
+        read_sys_config(v, 800.0);
+        check(v == sys_config(1, 0, 2'd0), $sformatf("region US: FF011C %04x, want %04x", v, sys_config(1, 0, 2'd0)));
+        // CD/CDZ and Region written again unchanged, as the host may do: no reset
         rel = releases;
         host.bfm.write32(32'hF000_0600, 32'd1);
         host.bfm.write32(32'hF000_0604, 32'd0);
         read_sys_config(v);
-        check(v == sys_config(1, 0, 2'd0), $sformatf("region US: FF011C %04x, want %04x", v, sys_config(1, 0, 2'd0)));
-        check(nRESET && releases == rel, "CD/CDZ written unchanged reset the core");
+        check(nRESET && releases == rel, "CD/CDZ or Region written unchanged reset the core");
         // CD/CDZ off, a change: the core restarts by itself, with no Reset Enter, and comes back as a CD
         host.bfm.write32(32'hF000_0600, 32'd0);
         while (nRESET) @(posedge clk74);

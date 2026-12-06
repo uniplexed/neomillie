@@ -73,7 +73,7 @@ module tb_cart_contention;
         .oe_n(c0_oe), .we_n(c0_we), .ub_n(c0_ub), .lb_n(c0_lb), .fpga_dq_oe(dut.u_cram0.dq_oe)
     );
     sram_port u_sram (
-        .clk(clk48), .req(fx_req), .we(fx_we), .word(fx_word), .be(fx_be), .wdata(fx_wdata), .ack(fx_ack), .rdata(fx_rdata),
+        .clk(clk48), .req(fx_req), .we(fx_we), .word(fx_word), .be(fx_be), .wdata(fx_wdata), .ack(fx_ack), .rdata(fx_rdata), .ss_req(1'b0), .ss_we(1'b0), .ss_word(17'd0), .ss_wdata(16'd0), .ss_ack(),
         .sram_a(s_a), .sram_dq(s_dq), .sram_oe_n(s_oe), .sram_we_n(s_we), .sram_ub_n(s_ub), .sram_lb_n(s_lb)
     );
     sram_model #(.POLL_NS(2.0), .QUIET(1)) mem_s (

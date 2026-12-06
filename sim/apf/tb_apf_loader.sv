@@ -713,6 +713,15 @@ module tb_apf_loader;
         repeat (6) @(posedge clk96);
         if (!apf_core_reset) fail("SYSTEM_TYPE change back did not restart the timer");
         repeat (HOLD + 200) @(posedge clk74);
+        bfm.write32(32'hF000_0610, 1);              // REG_CART_REGION: Japan
+        repeat (6) @(posedge clk96);
+        if (!apf_core_reset) fail("Region change did not restart the timer");
+        repeat (HOLD + 200) @(posedge clk74);
+        bfm.write32(32'hF000_0610, 1);
+        repeat (6) @(posedge clk96);
+        if (apf_core_reset) fail("Region written unchanged restarted the timer");
+        bfm.write32(32'hF000_0610, 0);
+        repeat (HOLD + 200) @(posedge clk74);
 
         bfm.write32(32'h10A0_0000, 32'h0001_0203);  // reload with no Reset Enter: first_write_active
         repeat (6) @(posedge clk96);
@@ -1135,6 +1144,12 @@ module tb_apf_loader;
         repeat (10) @(posedge clk96);
         if (cd_status[14] !== 0) fail("CD/CDZ written unchanged reset the core");
         setting(REG_CD_REGION, 2);
+        repeat (10) @(posedge clk96);
+        if (cd_status[14] !== 1) fail("changing Region did not reset the CD core");
+        repeat (HOLD + 100) @(posedge clk74);
+        setting(REG_CD_REGION, 2);
+        repeat (10) @(posedge clk96);
+        if (cd_status[14] !== 0) fail("Region written unchanged reset the CD core");
         setting(REG_CD_LID, 1);
         repeat (10) @(posedge clk96);
         if (cd_status[2] !== 1 || cd_status[11:10] !== 2 || cd_status[30:29] !== 0 || cd_status[15] !== 1)

@@ -110,7 +110,19 @@ module tb_pocket_mem_mux;
         .CLK_96M(clk), .rw_valid(rw_valid), .rw_word(rw_word), .rw_data(rw_data), .rw_take(rw_take)
     );
 
+    // The save state engine's port, idle but in test_ss_bulk
+    logic        ss_req = 0, ss_we = 0;
+    logic  [1:0] ss_chip = 0;
+    logic [24:0] ss_addr = 0;
+    logic [15:0] ss_wdata = 0;
+    wire  [15:0] ss_rdata;
+    wire         ss_ack;
+
+    wire         ss_fx_req, ss_fx_ack;
+
     pocket_mem_mux #(.CD_BUILD(1)) dut (
+        .ss_idle(), .ss_bk_req(ss_req), .ss_bk_we(ss_we), .ss_bk_chip(ss_chip), .ss_bk_addr(ss_addr),
+        .ss_bk_wdata(ss_wdata), .ss_bk_rdata(ss_rdata), .ss_bk_ack(ss_ack),
         .CLK(clk), .MEM_INIT(mem_init), .nRESET(nRESET), .nSYSTEM_G(nSYSTEM_G), .SYSTEM_CDx(SYSTEM_CDx),
         .M68K_ADDR(M68K_ADDR), .M68K_DATA(M68K_DATA), .nAS(nAS), .nLDS(nLDS), .nUDS(nUDS),
         .nROMOE(nROMOE), .nPORTOE(nPORTOE), .nSROMOE(nSROMOE), .P2ROM_ADDR(P2ROM_ADDR),
@@ -122,7 +134,7 @@ module tb_pocket_mem_mux;
         .CD_TR_RD_FIX(CD_TR_RD_FIX), .CD_TR_WR_FIX(CD_TR_WR_FIX), .CD_BANK_SPR(CD_BANK_SPR),
         .CD_USE_SPR(CD_USE_SPR), .CD_TR_RD_SPR(CD_TR_RD_SPR), .CD_TR_WR_SPR(CD_TR_WR_SPR),
         .CD_TR_WR_PCM(CD_TR_WR_PCM), .CD_BANK_PCM(CD_BANK_PCM), .CD_FIX_DTACK(CD_FIX_DTACK),
-        .fx_req(fx_req), .fx_we(fx_we), .fx_word(fx_word), .fx_be(fx_be), .fx_wdata(fx_wdata), .fx_ack(fx_ack), .fx_rdata(fx_rdata),
+        .fx_req(fx_req), .fx_we(fx_we), .fx_word(fx_word), .fx_be(fx_be), .fx_wdata(fx_wdata), .fx_ack(fx_ack), .fx_rdata(fx_rdata), .ss_fx_req(ss_fx_req), .ss_fx_ack(ss_fx_ack),
         .DMA_ADDR_OUT(DMA_ADDR_OUT), .DMA_ADDR_IN(DMA_ADDR_IN), .DMA_DATA_OUT(DMA_DATA_OUT), .DMA_RUNNING(DMA_RUNNING),
         .DMA_SDRAM_BUSY(DMA_SDRAM_BUSY),
         .adpcma_addr(adpcma_addr), .adpcma_dout(adpcma_dout), .adpcma_req(adpcma_req), .adpcma_ack(adpcma_ack),
@@ -142,6 +154,20 @@ module tb_pocket_mem_mux;
         .cram1_ub_n(c1_ub), .cram1_lb_n(c1_lb)
     );
 
+    // DMA_SDRAM_BUSY is one flop loaded a cycle ahead (pocket_mem_mux.sv). It must equal the OR of what it stands for on
+    // every cycle, with or without a DMA. Not in or right after a reset or a change of SYSTEM_CDx: no DMA runs then
+    wire busy_or = dut.m68k_pend | dut.cd_wq_valid | (dut.c0_req & (dut.c0_we | dut.c0_owner == dut.C0_68K)) |
+                   dut.tr_fix_pend | dut.tr_spr_pend | (dut.c1_req & dut.c1_we) | dut.spr_rd_run | dut.spr_wr_run |
+                   (dut.fx_run & (dut.fx_owner != dut.FX_VIDEO));
+    logic   busy_ok = 0;
+    longint busy_up = 0, busy_down = 0;
+    always @(posedge dut.CLK) busy_ok <= nRESET & SYSTEM_CDx;
+    always @(negedge dut.CLK) if (busy_ok && nRESET && SYSTEM_CDx) begin
+        if (dut.dma_busy !== busy_or) $fatal(1, "DMA busy flop %b, its terms %b at %0t", dut.dma_busy, busy_or, $time);
+        if (busy_or) busy_up++; else busy_down++;
+    end
+    final $display("DMA busy flop checked: %0d cycles up, %0d down", busy_up, busy_down);
+
     // CLK_NS stays at the shorter period: in clocks it is the strict one for both frequencies
     sdram_model #(.CLK_NS(PERIOD_AES)) mem_sd (
         .dram_clk(dram_clk), .dram_cke(dram_cke), .dram_ras_n(dram_ras_n), .dram_cas_n(dram_cas_n),
@@ -157,7 +183,7 @@ module tb_pocket_mem_mux;
     );
 
     sram_port u_fix (
-        .clk(clk48), .req(fx_req), .we(fx_we), .word(fx_word), .be(fx_be), .wdata(fx_wdata), .ack(fx_ack), .rdata(fx_rdata),
+        .clk(clk48), .req(fx_req), .we(fx_we), .word(fx_word), .be(fx_be), .wdata(fx_wdata), .ack(fx_ack), .rdata(fx_rdata), .ss_req(ss_fx_req), .ss_we(ss_we), .ss_word(ss_addr[16:0]), .ss_wdata(ss_wdata), .ss_ack(ss_fx_ack),
         .sram_a(s_a), .sram_dq(s_dq), .sram_oe_n(s_oe), .sram_we_n(s_we), .sram_ub_n(s_ub), .sram_lb_n(s_lb)
     );
     sram_model mem_s (
@@ -632,6 +658,48 @@ module tb_pocket_mem_mux;
             if (chip == 2) check(t_dl + 3 >= t_spr, $sformatf("loader word before the sprite (%0d, %0d)", t_dl, t_spr));
         end
         $display("test_same_clock_requests done");
+    endtask
+
+    // ---- test_ss_bulk: the save state engine's accesses to the four chips, as it makes them (frozen console) ----
+    task automatic ss_access(input int chip, input bit we, input logic [24:0] a, input logic [15:0] d,
+                             output logic [15:0] q);
+        longint t0 = cyc;
+        ss_chip = 2'(chip); ss_we = we; ss_addr = a; ss_wdata = d; ss_req = 1;
+        do tick; while (!ss_ack && cyc - t0 < 200);
+        check(ss_ack === 1'b1, $sformatf("save state access, chip %0d word %h: no ack", chip, a));
+        q = ss_rdata;
+        tick;                                   // the engine drops the request on the clock after the ack
+        ss_req = 0;
+        tick;
+    endtask
+
+    function automatic logic [15:0] ss_peek(int chip, logic [24:0] a);
+        case (chip)
+            0: return mem_c0.mem[23'(a)];
+            1: return mem_c1.mem[23'(a)];
+            2: return mem_sd.mem[sd_key(a)];
+            default: return mem_s.mem[17'(a)];
+        endcase
+    endfunction
+
+    task automatic test_ss_bulk();
+        logic [24:0] base [4] = '{25'h0F_FFF0, 25'h07_FFF0, 25'h1F_FFF0, 25'h00_FFF0};   // the regions' last words
+        logic [15:0] d [4][16], q;
+        SYSTEM_CDx = 1;
+        tick(50);
+        for (int c = 0; c < 4; c++) for (int i = 0; i < 16; i++) begin
+            d[c][i] = 16'($urandom);
+            ss_access(c, 1, base[c] + 25'(i), d[c][i], q);
+        end
+        for (int c = 0; c < 4; c++) for (int i = 0; i < 16; i++) begin
+            check(ss_peek(c, base[c] + 25'(i)) === d[c][i],
+                  $sformatf("save state write, chip %0d word %0d: the chip holds %h, wrote %h", c, i,
+                            ss_peek(c, base[c] + 25'(i)), d[c][i]));
+            ss_access(c, 0, base[c] + 25'(i), 16'h0, q);
+            check(q === d[c][i], $sformatf("save state read, chip %0d word %0d: %h, wrote %h", c, i, q, d[c][i]));
+        end
+        SYSTEM_CDx = 0;
+        tick(50);
     endtask
 
     // ---- test_cd_ports_ignored ----
@@ -2193,6 +2261,7 @@ module tb_pocket_mem_mux;
         test_cd_fix_read_byte_select();
         test_cd_spr_remap();
         test_cd_pcm_byte_write_dtack();
+        test_ss_bulk();
         test_fix_never_on_cram0();
         test_cd_dma_write_bandwidth();
         test_fix_sram_deadline();

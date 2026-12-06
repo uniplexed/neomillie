@@ -3,10 +3,21 @@
         "magic": "APF_VER_1",
         "data_slots": [
             {
+                "name": "Disc",
+                "id": 2,
+                "required": false,
+                "deferload": true,
+                "parameters": "0x9",
+                "extensions": [
+                    "cue"
+                ],
+                "address": "0x73000000"
+            },
+            {
                 "name": "BIOS",
                 "id": 0,
                 "required": true,
-                "parameters": "0x41",
+                "parameters": "0x241",
                 "filename": "uni-bioscd.rom",
                 "extensions": [
                     "rom",
@@ -28,18 +39,6 @@
                 "size_exact": 0,
                 "size_maximum": 131072,
                 "address": "0x50000000"
-            },
-            {
-                "name": "Disc",
-                "id": 2,
-                "required": false,
-                "deferload": true,
-                "parameters": "0x9",
-                "extensions": [
-                    "cue",
-                    "bin"
-                ],
-                "address": "0x73000000"
             },
             {
                 "name": "Disc data",

@@ -69,12 +69,12 @@ module altsyncram #(
 
     initial for (int i = 0; i < numwords_a; i++) mem[i] = '0;
 
-    always @(posedge clock0) begin
+    always @(posedge clock0) if (clocken0) begin     // clocken: rtl/ss/ss_dpram.sv freezes a port with it
         ra  <= wren_a ? data_a : mem[address_a];
         ra2 <= ra;
         if (wren_a) mem[address_a] <= data_a;
     end
-    always @(posedge clock1) begin
+    always @(posedge clock1) if (clocken1) begin
         rb  <= wren_b ? data_b : mem[address_b];
         rb2 <= rb;
         if (wren_b) mem[address_b] <= data_b;

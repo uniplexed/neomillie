@@ -24,7 +24,6 @@ import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from make_icon import icon_bytes  # noqa: E402
-from make_platform_image import image_bytes  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEED = 0x4E474D54
@@ -74,7 +73,6 @@ def package(rev, version):
         for slot in FILES:
             z.writestr(f"Assets/ng/common/{slot}", file_bytes())
         z.writestr("Platforms/ng.json", json.dumps(PLATFORM, indent=2))
-        z.writestr("Platforms/_images/ng.bin", image_bytes("ng"))
     print(f"{out} {out.stat().st_size} bytes")
 
 

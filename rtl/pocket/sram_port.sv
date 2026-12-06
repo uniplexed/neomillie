@@ -45,6 +45,14 @@ module sram_port #(
     output reg        ack = 0,      // toggle, equal to req when the access is over
     output reg [15:0] rdata = 0,
 
+    // A second client: pocket_mem_mux's way here for the save state engine (CD build), while the console is frozen.
+    // Its own toggle and ack, as above, with whole words. Tie ss_req low where there is none
+    input             ss_req,
+    input             ss_we,
+    input      [16:0] ss_word,
+    input      [15:0] ss_wdata,
+    output reg        ss_ack = 0,
+
     // Pocket pins
     output     [16:0] sram_a,
     inout      [15:0] sram_dq,
@@ -62,6 +70,16 @@ reg  [16:0] a_r = 0;
 reg  [15:0] dq_o = 0;
 reg   [1:0] dq_oe = 0;
 
+// In a save state netlist this port keeps running while the console is frozen, all but ack, which is saved with the
+// arbiter's req. go is forced low then (tools/ss_gen.py --quiet), as req and ack are whatever the chain holds
+(* keep *) wire go = req != ack;
+reg    ss_cur = 0;                  // the access in hand is the engine's
+wire   from_ss = state == S_IDLE ? !go : ss_cur;
+wire        a_we = from_ss ? ss_we : we;
+wire [16:0] a_word = from_ss ? ss_word : word;
+wire  [1:0] a_be = from_ss ? 2'b11 : be;
+wire [15:0] a_wdata = from_ss ? ss_wdata : wdata;
+
 assign sram_a = a_r;
 assign sram_dq[7:0]  = dq_oe[0] ? dq_o[7:0]  : 8'bz;
 assign sram_dq[15:8] = dq_oe[1] ? dq_o[15:8] : 8'bz;
@@ -70,11 +88,12 @@ always @(posedge clk) begin
     rdata <= sram_dq;
 
     case (state)
-        S_IDLE: if (req != ack) begin
-            a_r <= word;
-            if (we) begin
+        S_IDLE: if (go || ss_req != ss_ack) begin
+            ss_cur <= !go;
+            a_r <= a_word;
+            if (a_we) begin
                 sram_oe_n <= 1;
-                {sram_ub_n, sram_lb_n} <= ~be;
+                {sram_ub_n, sram_lb_n} <= ~a_be;
                 cnt   <= sram_oe_n ? 3'd0 : 3'(RELEASE_CLKS - 1);
                 state <= S_RELEASE;
             end else begin
@@ -87,15 +106,15 @@ always @(posedge clk) begin
         S_READ: begin
             cnt <= cnt - 1'd1;
             if (cnt == 0) begin     // rdata takes the data on this edge
-                ack   <= req;
+                if (ss_cur) ss_ack <= ss_req; else ack <= req;
                 state <= S_IDLE;
             end
         end
         S_RELEASE: begin
             cnt <= cnt - 1'd1;
             if (cnt == 0) begin
-                dq_o  <= wdata;
-                dq_oe <= be;
+                dq_o  <= a_wdata;
+                dq_oe <= a_be;
                 state <= S_DATA;
             end
         end
@@ -116,7 +135,7 @@ always @(posedge clk) begin
             state <= S_END;
         end
         S_END: begin
-            ack   <= req;
+            if (ss_cur) ss_ack <= ss_req; else ack <= req;
             state <= S_IDLE;
         end
         default: state <= S_IDLE;

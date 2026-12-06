@@ -4,10 +4,10 @@
 
 For NeoMillie and NeoMillieCD 0.6.0 on the Analogue Pocket.
 
-NeoMillie is an FPGA core for the Analogue Pocket that plays Neo Geo games. It is ported from the MiSTer project's Neo Geo
-RTL, which recreates the console's chips in the FPGA. NeoMillie plays cartridge games as a home console
-(AES) or an arcade board (MVS), and NeoMillieCD plays Neo Geo CD discs. Both are openFPGA cores. Neither comes with a
-BIOS, a game or a disc: you supply your own.
+NeoMillie plays Neo Geo games on the Analogue Pocket. It is ported from the MiSTer project's Neo Geo RTL, which
+recreates the console's chips in the FPGA. NeoMillie plays cartridge games as a home console (AES) or an arcade board
+(MVS), and NeoMillieCD plays Neo Geo CD discs. Both are openFPGA cores. Neither comes with a BIOS, a game or a disc: you
+supply your own.
 
 ## Contents
 
@@ -16,11 +16,12 @@ BIOS, a game or a disc: you supply your own.
 3. [Controls](#controls)
 4. [The menu of the cartridge core](#the-menu-of-the-cartridge-core)
 5. [The menu of the CD core](#the-menu-of-the-cd-core)
-6. [Disc images](#disc-images)
-7. [Load times and speed](#load-times-and-speed)
-8. [Saves](#saves)
-9. [Things a game does that look like faults](#things-a-game-does-that-look-like-faults)
-10. [When something goes wrong](#when-something-goes-wrong)
+6. [Cartridge games](#cartridge-games)
+7. [Disc images](#disc-images)
+8. [Load times and speed](#load-times-and-speed)
+9. [Saves](#saves)
+10. [Things a game does that look like faults](#things-a-game-does-that-look-like-faults)
+11. [When something goes wrong](#when-something-goes-wrong)
 
 ## What you need
 
@@ -37,7 +38,7 @@ For cartridge games, in `Assets/ng/common/`:
 | One folder per game | The game's ROMs in the Darksoft layout: `srom`, `prom`, `crom0`, `m1rom`, `vroma0`, and `prom1` if the game has one |
 
 A game's folder has the name its entry in the core's list expects. If you already use the Neo Geo Overdrive core, your
-BIOS and game folders work here as they are.
+BIOS and game folders work here as they are. [Cartridge games](#cartridge-games) says how to find each folder's name.
 
 For discs, in `Assets/ngcd/common/`:
 
@@ -49,6 +50,20 @@ For discs, in `Assets/ngcd/common/`:
 
 A disc has to be one CUE with one BIN. [Disc images](#disc-images) says how to convert the other formats.
 
+Both cores start the UniBIOS. They can also run an original BIOS: put its file beside the UniBIOS and pick it on the
+BIOS entry of Core Settings. The Pocket keeps the pick for the next time, and Reset All to Defaults goes back to the
+UniBIOS once you Quit and open the core again (Reset Core keeps the BIOS already loaded). The core does not adapt the BIOS to the menu, so the BIOS has to match the console the menu is set to:
+
+| Core | Setting | BIOS |
+|---|---|---|
+| Cartridge | AES/MVS on (MVS) | `sp-s2.sp1` |
+| Cartridge | AES/MVS off (AES) | `neo-epo.sp1` |
+| CD | CD/CDZ off | `top-sp1.bin` |
+| CD | CD/CDZ on | `neocd.bin` |
+
+With an original BIOS the cartridge core's Region does nothing, and `neocd.bin` stops at the protection check of
+protected discs. An original BIOS has been checked to start a game and nothing more, so reports are welcome.
+
 ## Starting a game
 
 Cartridge core: on the Pocket open openFPGA, then Neo Geo, and pick a game from the list. The core loads the BIOS and the
@@ -56,10 +71,13 @@ game's ROMs and starts.
 
 CD core: open openFPGA, then Neo Geo CD, then NeoMillieCD. The BIOS loads and shows its own screen. Open the Pocket's
 menu, go to Core Settings and pick the disc's `.cue` on the Disc entry. The BIOS finds the disc and starts it. To change
-discs, pick another `.cue` the same way.
+discs, pick another `.cue` the same way. For a game that asks for another disc, use Lid Open in the menu.
 
-To leave either core, open the Pocket's menu and choose Quit. That is also when the Pocket writes your saves to the SD
-card, so leave with Quit instead of switching the Pocket off mid-game.
+> **The Disc entry lists only `.cue` files.** If your disc is not already a `.cue` with one `.bin`, convert it first
+> ([Disc images](#disc-images)).
+
+To leave either core, open the Pocket's menu and choose Quit. The Pocket writes your saves to the SD card then, so use
+Quit rather than switching the Pocket off mid-game.
 
 ## Controls
 
@@ -81,8 +99,8 @@ numbered as in the picture. On the Pocket they form one plain list, without the 
 
 ![The cartridge core's menu, with each item's default](img/menu-cart.svg)
 
-Most items take effect at once. Three restart the game when you change them: Reset Core, AES/MVS and 68K Clock. Save
-first.
+Most items take effect at once. Four restart the game when you change them: Reset Core, AES/MVS, Region and CPU Overclock.
+Save first.
 
 The Pocket remembers every item for the next time, except MVS DIP, Memory Card Unplugged, Mute and ADPCM-A Channel, which
 go back to their defaults each time you open the core.
@@ -96,9 +114,9 @@ go back to their defaults each time you open the core.
    item by itself: the SYSTEM item in the UniBIOS's own menu has no effect here. In MVS mode Select inserts a coin and the
    game keeps its settings and high scores in the backup RAM. Changing it restarts the game.
 
-3. Region (Reset to apply). Japan, USA or Europe, or From the BIOS to leave the choice to the UniBIOS's own setting.
-   From the BIOS is the default. Games use the region to choose their language, and some to show or hide blood. The new
-   region is read when the console starts, so use Reset Core after changing it. It works with the UniBIOS only.
+3. Region. Japan, USA or Europe, or From the BIOS to leave the choice to the UniBIOS's own setting. From the BIOS is the
+   default. Games use the region to choose their language, and some to show or hide blood. It works with the UniBIOS
+   only: an original BIOS has its region built in, and this item does not change it. Changing it restarts the game.
 
 4. MVS DIP. The arcade board's DIP switches. Settings opens the board's test and settings menu, Freeplay lets you play
    with no coins, and Freeze stops the game while it is on. The list also offers each pair and all three together. If
@@ -107,10 +125,13 @@ go back to their defaults each time you open the core.
 5. Memory Card Unplugged. Makes the console see no memory card. Use it for a game that asks about the card at every
    start when you do not want it to.
 
-6. 68K Clock. The speed of the console's main processor: 12 MHz as the original, 16 MHz or 24 MHz. A faster processor
-   gets more work done in each frame, so scenes that slow down on a real console slow down less. The game itself does
-   not run faster, because its pace follows the screen's 60 frames a second. Sound and picture timing do not change.
-   Changing it restarts the game.
+6. CPU Overclock. The speed of the console's main processor: 12 MHz as the original, 16 MHz or 24 MHz. A faster
+   processor gets more work done in each frame, so scenes that slow down on a real console slow down less. The game
+   itself does not run faster, because its pace follows the screen's 60 frames a second. Sound and picture timing do
+   not change. Changing it restarts the game. It replaces the CPU overclock of the Neo Geo Overdrive core: 24 MHz is
+   the processor speed of that core's switch, 16 MHz is a step in between, and here the original 12 MHz is the default.
+   Overdrive also lets the processor write video memory directly. This core keeps the console's video chip in between
+   and makes a faster processor wait for it.
 
 ### Video
 
@@ -137,7 +158,7 @@ go back to their defaults each time you open the core.
 
 14. ADPCM-A Channel. The short samples play on six channels. This item mutes one of them, or plays one alone (Solo).
 
-Mute and ADPCM-A Channel are there for listening to how a game builds its sound. Leave both on None to play.
+Mute and ADPCM-A Channel are for listening to how a game builds its sound. Leave both on None to play.
 
 ### Controls
 
@@ -153,13 +174,13 @@ Mute and ADPCM-A Channel are there for listening to how a game builds its sound.
 
 ## The menu of the CD core
 
-The CD core has no AES/MVS, Region (Reset to apply), MVS DIP or Memory Card Unplugged. It has three items of its own, at
-the top. The rest are the same items as in the cartridge core and do the same.
+The CD core has no AES/MVS, MVS DIP or Memory Card Unplugged. It has four items of its own: three at the top, and Lid
+Open after CPU Overclock. The rest are the same items as in the cartridge core and do the same.
 
 ![The CD core's menu, with each item's default](img/menu-cd.svg)
 
-Reset Core, CD/CDZ, CD Turbo 4x and 68K Clock restart the game. After a restart the BIOS starts again and the disc stays
-in. The Pocket remembers everything except Mute and ADPCM-A Channel.
+Reset Core, CD/CDZ, Region, Fast Loading and CPU Overclock restart the game. After a restart the BIOS starts again and
+the disc stays in. The Pocket remembers everything except Lid Open, Mute and ADPCM-A Channel.
 
 1. Reset Core. Restarts the console, after writing the memory card to the SD card.
 
@@ -168,24 +189,94 @@ in. The Pocket remembers everything except Mute and ADPCM-A Channel.
    itself. Changing it restarts the game.
 
 3. Region. US, EU, JP or AS (Asia). US is the default. It is the region the console itself reports, and games use it as
-   the cartridge core's Region. Use Reset Core after changing it.
+   the cartridge core's Region. Changing it restarts the game.
 
-4. CD Turbo 4x (beta). Reads the disc's data at four times the single speed, with CD/CDZ on or off. Music from the
-   disc still plays at normal speed. It is tested with the UniBIOS only, and on few discs: if a game misbehaves with it,
-   turn it off first. Changing it restarts the game.
+4. Fast Loading (beta). Reads the disc's data at four times the single speed, with CD/CDZ on or off. Music from the
+   disc still plays at normal speed. It is tested with the UniBIOS only, and on few discs: if a game misbehaves with
+   it, turn it off first. On is the default. To load as the original console does, turn it off: the disc is then read
+   at single speed with CD/CDZ off, as on the first Neo Geo CD, and at double speed with CD/CDZ on, as on the CDZ.
+   Leave CPU Overclock at 12 MHz (original) for the console's own processor speed. Changing it restarts the game.
 
-5. 68K Clock. As in the cartridge core. On a disc it also shortens the loads a little, as part of a load is the
+5. CPU Overclock. As in the cartridge core. On a disc it also shortens the loads a little, as part of a load is the
    processor's own work.
 
-Items 6 to 14 are PAL Output, 320/304 H Video Output, Video Scaler output, Screen X Position, Screen Y Position, Stereo
+6. Lid Open. The console's lid, for changing discs with a game running. Turn it on, pick the other disc's `.cue` on the
+   Disc entry of Core Settings, then turn it off. The console sees the lid open and close, as a real Neo Geo CD does, and
+   the drive reads the new disc; what follows is up to the BIOS and the game. It is off each time you open the core.
+
+Items 7 to 15 are PAL Output, 320/304 H Video Output, Video Scaler output, Screen X Position, Screen Y Position, Stereo
 Mix, Mute, ADPCM-A Channel and L/R Buttons, as described above. Two things differ on a disc. Stereo Mix also blends the
 disc's music. Mute does not silence the disc's music, and its B source does nothing, as the Neo Geo CD has no long
 samples.
 
+## Cartridge games
+
+The core reads a game as a folder of decrypted ROM files in the Darksoft layout, inside `Assets/ng/common/`. These are
+the folders the Neo Geo Overdrive core uses, and the unzipped Darksoft folders MiSTer's Neo Geo core takes. The files
+have no extension:
+
+| File | What it holds |
+|---|---|
+| `prom` | The 68000's program |
+| `prom1` | The rest of the program, only in the games that have one |
+| `srom` | The game's text layer |
+| `m1rom` | The Z80's sound program |
+| `vroma0` | The sound samples |
+| `crom0` | The sprites |
+
+### The folder's name
+
+Each game in the core's list is a JSON file in `Assets/ng/uniplexed.NeoMillie/`, named after the game. Open it in a
+text editor: `data_path` is the name of the folder the game expects, and `data_slots` lists the files it loads. The
+name is the set's short name, usually MAME's:
+
+| Game | Folder |
+|---|---|
+| Metal Slug | `mslug` |
+| Metal Slug X | `mslugx` |
+| Metal Slug 3 | `mslug3` |
+| The King of Fighters '98 | `kof98` |
+| Garou - Mark of the Wolves | `garou` |
+
+The SD card then looks like this:
+
+    Assets/ng/common/
+        uni-bios_4_0.rom
+        000-lo.lo
+        sfix.sfix
+        mslug/
+            prom  srom  m1rom  vroma0  crom0
+        mslug3/
+            prom  prom1  srom  m1rom  vroma0  crom0
+
+The list shows every game the core supports, whether its folder is on the card or not. If you start a game whose folder
+is missing or incomplete, the Pocket stops with an error that names the slot without a file: `PROG` for `prom`, `PROG1`
+for `prom1`, `SROM` for `srom`, `MROM` for `m1rom`, `VROM` for `vroma0` and `CROM` for `crom0`.
+
+### Listing only your games
+
+To see only the games on your card, run `uniplexed-NeoMillie-games.py`, which the core's zip puts at the root of the
+card. It needs Python 3.8 or newer (on Windows the command may be `py` instead of `python`). From the card's root:
+
+    python uniplexed-NeoMillie-games.py
+
+It moves the JSON of each game that lacks a file to `uniplexed-NeoMillie-hidden/` at the card's root, and says how many
+games are left in the list. Run it again after adding games: those whose files are now on the card come back. A new
+version of the core unzipped over the card brings back the whole list, so run it again after an update. To list every
+game again:
+
+    python uniplexed-NeoMillie-games.py --all
+
+### MAME and .neo sets
+
+The core does not read MAME zips or `.neo` files, and there is no converter for them. The Pocket cannot open a zip, and
+a MAME set splits a game into many chip files whose names and order change from game to game. Many of the later games
+(The King of Fighters '99 onwards, Garou, Metal Slug 3 to 5 and others) are also encrypted in MAME's sets, and the core
+does not decrypt them. Darksoft sets are already decrypted.
+
 ## Disc images
 
-The core reads a disc as one `.cue` naming one `.bin`, with tracks of type `MODE1/2352` and `AUDIO`. A raw `.bin` of one
-data track works too.
+The core reads a disc as one `.cue` naming one `.bin`, with tracks of type `MODE1/2352` and `AUDIO`.
 
 Every other form needs converting first with the NeoMillieCD Converter, attached to each
 [release](https://github.com/uniplexed/neomillie/releases). It reads:
@@ -211,8 +302,8 @@ Download the zip for your system and unzip it:
 | macOS on Apple Silicon | `NeoMillieCD-Converter-macos-arm64.zip` |
 | Linux x64 | `NeoMillieCD-Converter-linux-x64.zip` |
 
-Each program is self-contained. It is built with PyInstaller and carries its own Python interpreter, the Tcl/Tk toolkit
-that draws the window, and the libraries Python uses, such as OpenSSL, zlib, bzip2 and xz. The Linux program also
+Each program is a PyInstaller build that carries its own Python interpreter, the Tcl/Tk toolkit that draws the window,
+and the libraries Python uses, such as OpenSSL, zlib, bzip2 and xz. The Linux program also
 carries the X11, fontconfig and FreeType libraries the window needs. You install nothing to run it, which is why each
 zip is 10 to 25 MB, against 56 KB for the scripts. ffmpeg and chdman are not inside: see [ffmpeg and
 chdman](#ffmpeg-and-chdman). The licences of everything inside are in `THIRD-PARTY-LICENSES.txt`, in each zip.
@@ -279,10 +370,10 @@ point to them with *Locate…*.
 
 ## Load times and speed
 
-Three settings change how long a disc takes to load. These are seven loads of The King of Fighters '99 added up, timed
-by the core itself on one Pocket.
+Three settings change how long a disc takes to load. The times below are seven loads of The King of Fighters '99 added
+up, timed by the core itself on one Pocket.
 
-| CD/CDZ | CD Turbo 4x | 68K Clock | Seven loads |
+| CD/CDZ | Fast Loading | CPU Overclock | Seven loads |
 |---|---|---|---|
 | Off | Off | 12 MHz | 66.3 s |
 | On | Off | 12 MHz | 38.4 s |
@@ -291,8 +382,9 @@ by the core itself on one Pocket.
 | On | On | 16 MHz | 24.5 s |
 | On | On | 24 MHz | 23.6 s |
 
-CD/CDZ on is the tested setting for everyday use. CD Turbo 4x gives the largest gain and is still in beta. The 68K
-Clock shortens loads only a little; it is mainly for the slowdown in busy scenes.
+Fast Loading is on by default. It saves the most time but is still in beta. For loads like the original console's, turn
+it off and pick the console with CD/CDZ. The CPU Overclock shortens loads only a little; it is mainly for the slowdown in
+busy scenes, and 12 MHz is the original.
 
 ## Saves
 
@@ -307,17 +399,29 @@ core also writes them on Reset Core. A save made in a game is in the console's m
 
 Saves from the Neo Geo Overdrive core do not load in this one, and there is no converter.
 
+### Save states
+
+Both cores support the Pocket's own save states. Choose Save State in the Pocket's menu to keep the game exactly where
+it is, and Load State to come back to it. The state is named after the game; on the CD core, after the disc picked on
+the Disc entry.
+
+While a state is saved or loaded the game stops. The CD core's state is about 7 MB, so each takes about 30 seconds, and
+the disc's music goes quiet and returns afterwards. The cartridge core's state is far smaller.
+
+A state holds the console and not the files on the SD card: load it with the same game, and on the CD core with the
+same disc. It does not replace the game's own save, which is written as described above.
+
 ## Things a game does that look like faults
 
 Fatal Fury 3 on CD blacks the screen for most of a second right after the first "Fight" of a match, and again for a
 shorter time when a round ends. The game does this itself: it switches the picture off while it swaps the announcer's
 voices for the fighters', a quarter of a megabyte copied by the processor. A real console spends the same time. With the
-68K Clock at 24 MHz the copy, and the black screen, are shorter.
+CPU Overclock at 24 MHz the copy, and the black screen, are shorter.
 
-The UniBIOS's SYSTEM item shows a console type and lets you change it. In these cores it has no effect. AES/MVS decides
-on cartridges and CD/CDZ on discs.
+The UniBIOS's SYSTEM item shows a console type and lets you change it, but in these cores it has no effect. AES/MVS
+decides on cartridges and CD/CDZ on discs.
 
-The game restarts when you change AES/MVS, CD/CDZ, CD Turbo 4x or the 68K Clock. The restart is how the new setting
+The game restarts when you change AES/MVS, Region, CD/CDZ, Fast Loading or the CPU Overclock. The restart is how the new setting
 takes effect, not a crash.
 
 ## When something goes wrong
@@ -325,10 +429,10 @@ takes effect, not a crash.
 | What you see | What to check |
 |---|---|
 | The CD BIOS says there is no disc | The `.cue` names exactly one `.bin`, in the same folder and with the same spelling. Its tracks are `MODE1/2352` or `AUDIO`. A CUE with `WAVE` files, several `FILE` lines or `MODE1/2048` needs the [converter](#disc-images) |
-| A disc stops loading or misbehaves with CD Turbo 4x on | Turn CD Turbo 4x off and try again |
-| A cartridge game is not in the list, or does not start | Its folder in `Assets/ng/common/` has the name the list expects, and holds every file named in [What you need](#what-you-need) |
+| A disc stops loading or misbehaves with Fast Loading on | Turn Fast Loading off and try again |
+| A cartridge game stops with an error about a slot with no file | Its folder in `Assets/ng/common/` has the name the list expects, and holds every file named in [Cartridge games](#cartridge-games) |
 | A save is gone | The core was left without Quit. See [Saves](#saves) |
-| Region has no effect on a cartridge | It needs the UniBIOS, and a Reset Core after the change |
+| Region has no effect on a cartridge | It needs the UniBIOS |
 | The picture is cut at the left or right | Turn 320/304 H Video Output on, or move it with Screen X Position |
 
 For anything else, open an issue at [github.com/uniplexed/neomillie](https://github.com/uniplexed/neomillie/issues) and

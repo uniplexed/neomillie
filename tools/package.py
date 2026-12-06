@@ -31,7 +31,7 @@ REVISIONS = {
     "neogeo": ("NeoMillie", None, "neogeo", "ng"),
     "neogeocd": ("NeoMillieCD", None, "neogeocd", "ngcd"),
 }
-ALLOWED = {".json", ".bin", ".rbf_r", ".txt"}
+ALLOWED = {".json", ".bin", ".rbf_r", ".txt", ".py"}
 INTERACT_MAX = 11547     # bytes: the largest interact.json seen to load on a Pocket; 12,465 did not
 README_CD = """Neo Geo CD core for the Analogue Pocket, built from the MiSTer Neo Geo core.
 GPL-3.0-only as a whole: its drive files are ported from MiSTer's megacdd.cpp under that licence. The other sources
@@ -54,6 +54,9 @@ No ROMs are included. Put these in Assets/ng/common/ on the SD card:
 The game list in Assets/ng/{core}/ is generated from MiSTer's romsets.xml (NeoGeo_MiSTer, GPL), with the V2 masks of the
 JSON set by terminator2k2 and Timothee Groleau. The core's JSON files follow those of Mazamars312's Neo Geo Overdrive.
 Saves go to Saves/ng/{core}/.
+
+The Pocket lists every supported game. To list only the games on the card, run uniplexed-NeoMillie-games.py from the
+card's root with Python 3.8 or newer; run it again after adding games or a new version, and with --all to list every game.
 """
 
 
@@ -94,6 +97,7 @@ def members(rev, version):
     # T80's licence asks for its notice in the materials that come with a synthesized core
     yield f"{AUTHOR}-THIRD-PARTY-NOTICES.txt", (ROOT / "THIRD_PARTY_NOTICES.md").read_bytes()
     if platform == "ng":
+        yield f"{AUTHOR}-{name}-games.py", (ROOT / "tools" / "sd_games.py").read_bytes()
         for game, data in json_files():
             yield f"Assets/ng/{core}/{game}", data
 

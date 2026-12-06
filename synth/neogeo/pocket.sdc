@@ -110,3 +110,9 @@ if { $::quartus(nameofexecutable) == "quartus_fit" } {
 # Z80 multicycle of MiSTer's NeoGeo.sdc (no match in the memtest projects, which only warn)
 set_multicycle_path -from [get_registers {*|Z80CPU|*}] -setup 2
 set_multicycle_path -from [get_registers {*|Z80CPU|*}] -hold 1
+
+# The menu settings and pads that apf_loader synchronizes to CLK_96M (sync_2) are levels that change at most once per
+# bridge write or pad poll, thousands of clocks apart, so their users may take one clock more. The 48 MHz audio mix
+# read the Mute setting on a path that missed setup by 0.16 ns once the loader grew.
+set_multicycle_path -from [get_registers {*apf_loader:loader|sync_2[*]}] -setup 2
+set_multicycle_path -from [get_registers {*apf_loader:loader|sync_2[*]}] -hold 1

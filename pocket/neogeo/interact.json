@@ -25,7 +25,7 @@
                 "mask": "0xFFFFFFFE"
             },
             {
-                "name": "Region (Reset to apply)",
+                "name": "Region",
                 "id": 14,
                 "type": "list",
                 "enabled": true,
@@ -107,7 +107,7 @@
                 "mask": "0xFFFFFFFE"
             },
             {
-                "name": "68K Clock",
+                "name": "CPU Overclock",
                 "id": 15,
                 "type": "list",
                 "enabled": true,

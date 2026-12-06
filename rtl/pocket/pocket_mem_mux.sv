@@ -179,6 +179,8 @@ module pocket_mem_mux #(
     output reg [15:0] fx_wdata = 0,
     input             fx_ack,
     input      [15:0] fx_rdata,
+    output reg        ss_fx_req = 0,    // the save state engine's own toggle to sram_port, and its ack (CD build)
+    input             ss_fx_ack,
 
     // The CD ring, past the SPR RAM (cd_ring_wr.sv). Writes: rw_word and rw_data are taken by a one clock rw_take. Reads, on
     // the related CLK_48M: rr_req toggles with rr_word, a multiple of 4, stable until rr_done equals it; rr_data, the burst
@@ -229,7 +231,22 @@ module pocket_mem_mux #(
     output            cram1_oe_n,
     output            cram1_we_n,
     output            cram1_ub_n,
-    output            cram1_lb_n
+    output            cram1_lb_n,
+
+    // Save states: nothing in flight between the mux, its controllers and its clients, so the console can freeze on
+    // this clock. Unused, and removed, in a build without them.
+    output            ss_idle,
+    // The save state engine's way to external memory while the console is frozen, as the mux's own flops hold: the
+    // CRAMs' controllers taken straight, the SDRAM and the SRAM as one more client (CD build). ss_bk_chip: 0 CRAM0,
+    // 1 CRAM1, 2 SDRAM, 3 SRAM; ss_bk_addr a 16-bit word. ss_bk_req is a level held until ss_bk_ack, as cram_ctrl's
+    // req. Tied low, and removed, in a build without save states
+    input             ss_bk_req,
+    input             ss_bk_we,
+    input       [1:0] ss_bk_chip,
+    input      [24:0] ss_bk_addr,
+    input      [15:0] ss_bk_wdata,
+    output     [15:0] ss_bk_rdata,
+    output            ss_bk_ack
 );
 
 `include "mem_map.svh"
@@ -246,6 +263,12 @@ reg  [15:0] c0_wdata = 0;
 reg   [1:0] c0_be = 2'b11;
 wire [15:0] c0_rdata;
 wire        c0_ack;
+
+wire        ss_c0 = ss_bk_req & (!CD_BUILD | (ss_bk_chip == 2'd0));
+wire        ss_c1 = CD_BUILD & ss_bk_req & (ss_bk_chip == 2'd1);
+// The save state engine's way to the SDRAM and the SRAM (CD build), see its process below
+reg         ss_ack_r = 0, ss_sd_run = 0, ss_sd_rd = 0, ss_sd_wr = 0, ss_fx_run = 0;
+reg  [15:0] ss_rd_r = 0;
 
 reg         c1_req = 0, c1_we = 0;
 reg  [23:1] c1_addr = 0;
@@ -267,22 +290,28 @@ cram_ctrl #(.RD_WAIT(RD_WAIT), .WR_WAIT(7)) u_cram0 (
     .cram_a(cram0_a), .cram_dq(cram0_dq), .cram_wait(cram0_wait), .cram_clk(cram0_clk),
     .cram_adv_n(cram0_adv_n), .cram_cre(cram0_cre), .cram_ce0_n(cram0_ce0_n), .cram_ce1_n(cram0_ce1_n),
     .cram_oe_n(cram0_oe_n), .cram_we_n(cram0_we_n), .cram_ub_n(cram0_ub_n), .cram_lb_n(cram0_lb_n),
-    .req(c0_req), .we(c0_we), .addr(c0_addr), .wdata(c0_wdata), .be(c0_be), .rdata(c0_rdata), .ack(c0_ack)
+    .req(c0_req | ss_c0), .we(ss_c0 ? ss_bk_we : c0_we),
+    .addr(ss_c0 ? ss_bk_addr[22:0] : c0_addr), .wdata(ss_c0 ? ss_bk_wdata : c0_wdata),
+    .be(ss_c0 ? 2'b11 : c0_be), .rdata(c0_rdata), .ack(c0_ack)
 );
+assign ss_bk_rdata = !CD_BUILD || ss_bk_chip == 2'd0 ? c0_rdata : ss_bk_chip == 2'd1 ? c1_rdata : ss_rd_r;
+assign ss_bk_ack   = !CD_BUILD || ss_bk_chip == 2'd0 ? c0_ack : ss_bk_chip == 2'd1 ? c1_ack : ss_ack_r;
 
 cram_ctrl #(.RD_WAIT(RD_WAIT), .WR_WAIT(7)) u_cram1 (
     .clk(CLK), .rst(MEM_INIT),
     .cram_a(cram1_a), .cram_dq(cram1_dq), .cram_wait(cram1_wait), .cram_clk(cram1_clk),
     .cram_adv_n(cram1_adv_n), .cram_cre(cram1_cre), .cram_ce0_n(cram1_ce0_n), .cram_ce1_n(cram1_ce1_n),
     .cram_oe_n(cram1_oe_n), .cram_we_n(cram1_we_n), .cram_ub_n(cram1_ub_n), .cram_lb_n(cram1_lb_n),
-    .req(c1_req), .we(c1_we), .addr(c1_addr), .wdata(c1_wdata), .be(c1_be), .rdata(c1_rdata), .ack(c1_ack)
+    .req(c1_req | ss_c1), .we(ss_c1 ? ss_bk_we : c1_we), .addr(ss_c1 ? ss_bk_addr[22:0] : c1_addr),
+    .wdata(ss_c1 ? ss_bk_wdata : c1_wdata), .be(ss_c1 ? 2'b11 : c1_be), .rdata(c1_rdata), .ack(c1_ack)
 );
 
 sdram_ctrl u_sdram (
     .init(MEM_INIT), .clk(CLK),
     .dram_dq(dram_dq), .dram_a(dram_a), .dram_dqm(dram_dqm), .dram_ba(dram_ba), .dram_we_n(dram_we_n),
     .dram_ras_n(dram_ras_n), .dram_cas_n(dram_cas_n), .dram_cke(dram_cke), .dram_clk(dram_clk),
-    .addr(sd_addr), .dout(sd_dout), .din(sd_din), .bs(sd_bs), .wr(sd_wr), .rd(sd_rd),
+    .addr(ss_sd_run ? ss_bk_addr : sd_addr), .dout(sd_dout), .din(ss_sd_run ? ss_bk_wdata : sd_din),
+    .bs(ss_sd_run ? 2'b11 : sd_bs), .wr(sd_wr | ss_sd_wr), .rd(sd_rd | ss_sd_rd),
     .refresh(sd_refresh), .ready(sd_ready)
 );
 
@@ -583,10 +612,64 @@ wire       ring_slot = pck1_since < 7'(RING_WIN) || pck1_since[6];
 wire       rr_want = cd & ring_slot & (rr_req != rr_done) & ~rr_run & (rr_n == 2'd0);
 wire       rw_want = cd & ring_slot & rw_valid;
 
-// As sdram_mux. In a DMA only a CD read has owner C0_68K, and a loader word in flight costs one stall.
-assign DMA_SDRAM_BUSY = cd & DMA_RUNNING & (m68k_pend | cd_wq_valid | (c0_req & (c0_we | c0_owner == C0_68K)) |
-                                                    tr_fix_pend | tr_spr_pend | (c1_req & c1_we) | spr_rd_run | spr_wr_run |
-                                                    (fx_run & (fx_owner != FX_VIDEO)));
+// The save state engine's requests for the SDRAM and the SRAM, only made while the console is frozen. The rest of the
+// mux is frozen then, so they have a process of their own, whose flops, with sram_port's, keep running (tools/ss_gen.py
+// --free). The SDRAM's controller is not frozen, and the mux's own rd and wr are forced low (--quiet), as its CRAMs'
+// requests. sram_port takes the engine on a toggle of its own: fx_req and fx_ack, the console's, are saved and loaded
+// with the console, and stay equal through any number of the engine's accesses
+wire ss_sd_want = CD_BUILD & ss_bk_req & (ss_bk_chip == 2'd2) & ~ss_sd_run & ~ss_ack_r;
+wire ss_fx_want = CD_BUILD & ss_bk_req & (ss_bk_chip == 2'd3) & ~ss_fx_run & ~ss_ack_r;
+
+always @(posedge CLK) if (CD_BUILD) begin
+    ss_ack_r <= 0;
+    // rd and wr are levels until the request is accepted, which is when ready falls
+    if (!sd_ready) begin
+        ss_sd_rd <= 0;
+        ss_sd_wr <= 0;
+    end
+    if (ss_sd_run) begin
+        if (sd_ready && !ss_sd_rd && !ss_sd_wr) begin   // a read's word 0, or the write accepted
+            ss_rd_r   <= sd_dout;
+            ss_ack_r  <= 1;
+            ss_sd_run <= 0;
+        end
+    end else if (ss_sd_want && sd_ready && !sd_rd && !sd_wr) begin
+        ss_sd_run <= 1;
+        ss_sd_rd  <= ~ss_bk_we;
+        ss_sd_wr  <= ss_bk_we;
+    end
+    if (ss_fx_run) begin
+        if (ss_fx_ack == ss_fx_req) begin
+            ss_rd_r   <= fx_rdata;
+            ss_ack_r  <= 1;
+            ss_fx_run <= 0;
+        end
+    end else if (ss_fx_want) begin
+        ss_fx_run <= 1;
+        ss_fx_req <= ~ss_fx_req;
+    end
+end
+
+// As sdram_mux. In a DMA only a CD read has owner C0_68K, and a loader word in flight costs one stall. It is up while
+// anything is pending or queued (m68k_pend, cd_wq_valid, tr_fix_pend, tr_spr_pend) or a chip runs a write, a CD read
+// or a transfer (c0, c1, spr_rd_run, spr_wr_run, fx_run).
+// As an OR of those flops it did not make timing into cd.sv's DMA logic on CLK_48M, so it is one flop, loaded with the
+// value the OR takes after this edge: cycle for cycle the same (sim/mem checks it). What waits can only stay or move
+// into a chip on an edge, so it needs no look at the arbitration; then what arrives, and what a chip keeps or takes
+wire c0_free = !c0_req || c0_ack;
+wire c1_free = !c1_req || c1_ack;
+wire sd_done = sd_ready & !sd_rd & !sd_wr;
+wire dma_busy_next =
+    m68k_pend | cd_wq_valid | tr_fix_pend | tr_spr_pend |
+    req_68k | (cd_wr_edge & ~cd_wq_full) | (CD_BUILD & req_tr_rd) |
+    (c0_free ? dl_c0 | want_wfill | (want_sv ? bk_we : ROM_SRAM & bk_wr_pend) : c0_we | c0_owner == C0_68K) |
+    (c1_free ? dl_c1 : c1_we) |
+    ((spr_rd_run | spr_wr_run) & ~sd_done) |
+    (fx_run & ~(FX_USED & fx_done) & fx_owner != FX_VIDEO);
+reg dma_busy = 0;
+always @(posedge CLK) dma_busy <= CD_BUILD & dma_busy_next;
+
+assign DMA_SDRAM_BUSY = cd & DMA_RUNNING & dma_busy;
 
 `ifdef NEOGEO_WAIT_COUNTER
 // An access in its ack clock is over: the chip goes to the 68K on this edge
@@ -1016,5 +1099,9 @@ always @(posedge CLK) begin
         cd_wq_rp <= 0;
     end
 end
+
+assign ss_idle = m1_req == m1_ack && adpcma_req == adpcma_ack && adpcmb_req == adpcmb_ack
+              && fx_req == fx_ack && !fx_run && !c0_req && !c1_req && !sd_rd && !sd_wr && sd_ready
+              && cr_shift == 2'b11 && !crom_run && !m68k_pend && !crom_pend && !fix_pend;
 
 endmodule

@@ -67,8 +67,9 @@ def run_checked(cmd, env, log, show=True, cwd=ROOT):
 
 
 def read_files_f(path):
+    """One entry a line, # comments; @PATH (from the repo root) reads another files.f in its place."""
     lines = (l.split("#", 1)[0].strip() for l in path.read_text().splitlines())
-    return [l for l in lines if l]
+    return [x for l in lines if l for x in (read_files_f(ROOT / l[1:]) if l.startswith("@") else [l])]
 
 
 def run_tb(bench, tb, sources, env):

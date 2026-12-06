@@ -78,6 +78,7 @@ module neogeo_pocket
 
 `ifdef NEOGEO_CD
 	// POCKET: formerly hps_ext: cd_host's fetch client and bank, and the drive's side of the disc: cd_mount's, at clk_74a
+	input         cd_resync,        // a clock after a save state's release: the fetch clients forget cd_host's bank
 	output        fr_req,
 	output [15:0] fr_slot,
 	output [31:0] fr_offset,
@@ -115,6 +116,14 @@ module neogeo_pocket
 	output        vblank,
 
 	output        dl_overflow,
+	output        save_quiet,		// POCKET: save states, the 68K between bus cycles and the memory mux idle
+	input         ss_bk_req,		// POCKET: save states, the engine's way to the MVS backup RAM (pocket_mem_mux)
+	input         ss_bk_we,
+	input   [1:0] ss_bk_chip,
+	input  [24:0] ss_bk_addr,
+	input  [15:0] ss_bk_wdata,
+	output [15:0] ss_bk_rdata,
+	output        ss_bk_ack,
 `ifdef NEOGEO_WAIT_COUNTER
 	output  [4:0] dbg_wait,		// wait_counter.sv: {CRAM0 at the 68K's request, ROM zone, nAS, nRESET}
 	output [25:0] dbg_ovc,		// wait_counter.sv, both builds: {cpu_clock, M68K_RW, M68K_ADDR[23:1]}
@@ -567,6 +576,7 @@ cd_fetch CD_FETCH
 	.CLK_48M(CLK_48M),
 	.nRESET(nRESET),
 	.disc_present(disc_present_s & ~turbo),
+	.resync(cd_resync),
 	.req_lba(req_lba), .req_audio(req_audio), .req_file(req_file), .req_file_lba(req_file_lba),
 	.req_valid(turbo ? f_req_done : req_valid ^ r_req_done), .req_done(f_req_done),
 	.fr_req(f_fr_req), .fr_slot(f_fr_slot), .fr_offset(f_fr_offset), .fr_bank_slot(fr_bank_slot), .fr_done(fr_done ^ r_fr_req), .fr_err(fr_err),
@@ -585,6 +595,7 @@ cd_ring CD_RING
 	.CLK_48M(CLK_48M),
 	.nRESET(nRESET),
 	.disc_present(disc_present_s & turbo),
+	.resync(cd_resync),
 	.file_bytes(file_bytes),
 	.req_lba(req_lba), .req_audio(req_audio), .req_file(req_file), .req_file_lba(req_file_lba),
 	.req_valid(turbo ? req_valid ^ f_req_done : r_req_done), .req_done(r_req_done),
@@ -955,7 +966,7 @@ assign M68K_DATA = (nROMOE & nSROMOE & ~CD_TR_RD_SPR & |{nPORTOE, cart_chip, car
 assign M68K_DATA[7:0] = ~CD_TR_RD_FIX ? 8'bzzzz_zzzz : (M68K_ADDR[4] ? PROM_DATA[15:8] : PROM_DATA[7:0]);
 
 // POCKET: the mux's port to the SRAM of the CD build
-wire        fx_req, fx_we, fx_ack;
+wire        fx_req, fx_we, fx_ack, ss_fx_req, ss_fx_ack;
 wire [16:0] fx_word;
 wire [15:0] fx_wdata, fx_rdata;
 wire  [1:0] fx_be;
@@ -964,6 +975,7 @@ wire  [1:0] fx_be;
 sram_port SRAM_PORT(
 	.clk(CLK_48M),
 	.req(fx_req), .we(fx_we), .word(fx_word), .be(fx_be), .wdata(fx_wdata), .ack(fx_ack), .rdata(fx_rdata),
+	.ss_req(ss_fx_req), .ss_we(ss_bk_we), .ss_word(ss_bk_addr[16:0]), .ss_wdata(ss_bk_wdata), .ss_ack(ss_fx_ack),
 	.sram_a(sram_a), .sram_dq(sram_dq), .sram_oe_n(sram_oe_n), .sram_we_n(sram_we_n),
 	.sram_ub_n(sram_ub_n), .sram_lb_n(sram_lb_n)
 );
@@ -1569,6 +1581,7 @@ assign rw_take = turbo ? mux_rw_take : rw_valid;
 `else
 localparam bit MUX_CD_BUILD = 0;
 `endif
+wire mux_ss_idle;
 pocket_mem_mux #(.RD_WAIT(`NEOGEO_RD_WAIT), .READY_COMB(`NEOGEO_READY_COMB), .CD_BUILD(MUX_CD_BUILD), .ROM_SRAM(~MUX_CD_BUILD), .M1_CACHE(~MUX_CD_BUILD), .FIX_CACHE(~MUX_CD_BUILD)) SDRAM_MUX(
 	.CLK(CLK_96M),
 	.MEM_INIT(~locked),
@@ -1653,7 +1666,7 @@ pocket_mem_mux #(.RD_WAIT(`NEOGEO_RD_WAIT), .READY_COMB(`NEOGEO_READY_COMB), .CD
 	.m1_req(z80rd_req),
 	.m1_ack(z80rd_ack),
 
-	.fx_req(fx_req), .fx_we(fx_we), .fx_word(fx_word), .fx_be(fx_be), .fx_wdata(fx_wdata), .fx_ack(fx_ack), .fx_rdata(fx_rdata),
+	.fx_req(fx_req), .fx_we(fx_we), .fx_word(fx_word), .fx_be(fx_be), .fx_wdata(fx_wdata), .fx_ack(fx_ack), .fx_rdata(fx_rdata), .ss_fx_req(ss_fx_req), .ss_fx_ack(ss_fx_ack),
 
 `ifdef NEOGEO_CD
 	.rw_valid(rw_valid & turbo), .rw_word(rw_word), .rw_data(rw_data), .rw_take(mux_rw_take),
@@ -1674,8 +1687,13 @@ pocket_mem_mux #(.RD_WAIT(`NEOGEO_RD_WAIT), .READY_COMB(`NEOGEO_READY_COMB), .CD
 	.cram0_oe_n(cram0_oe_n), .cram0_we_n(cram0_we_n), .cram0_ub_n(cram0_ub_n), .cram0_lb_n(cram0_lb_n),
 	.cram1_a(cram1_a), .cram1_dq(cram1_dq), .cram1_wait(cram1_wait), .cram1_clk(cram1_clk),
 	.cram1_adv_n(cram1_adv_n), .cram1_cre(cram1_cre), .cram1_ce0_n(cram1_ce0_n), .cram1_ce1_n(cram1_ce1_n),
-	.cram1_oe_n(cram1_oe_n), .cram1_we_n(cram1_we_n), .cram1_ub_n(cram1_ub_n), .cram1_lb_n(cram1_lb_n)
+	.cram1_oe_n(cram1_oe_n), .cram1_we_n(cram1_we_n), .cram1_ub_n(cram1_ub_n), .cram1_lb_n(cram1_lb_n),
+	.ss_idle(mux_ss_idle),
+	.ss_bk_req(ss_bk_req), .ss_bk_we(ss_bk_we), .ss_bk_chip(ss_bk_chip), .ss_bk_addr(ss_bk_addr), .ss_bk_wdata(ss_bk_wdata),
+	.ss_bk_rdata(ss_bk_rdata), .ss_bk_ack(ss_bk_ack)
 );
+assign save_quiet = nAS & mux_ss_idle;
+
 
 wire [7:0] YM2610_DOUT;
 wire [15:0] ym_left, ym_right;

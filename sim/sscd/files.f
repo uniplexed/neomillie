@@ -1,0 +1,36 @@
+# sim/sscd: the CD core as synth/neogeocd builds it (core_top with NEOGEO_SS, the netlist build/ss/vcd and the
+# engine), for the engine's bulk regions. The netlist first (build/ is not in git): sh tools/ss_netlist_cd.sh
+-Wno-ENUMVALUE
+--no-assert
+-Wno-PROCASSWIRE
+-Wno-MULTIDRIVEN
+-j
+4
++define+NEOGEO_READY_COMB=1
++define+NEOGEO_CD=1
++define+NEOGEO_SS=1
++incdir+rtl/pocket
++incdir+rtl/cd
++incdir+build/ss/vcd
+sim/models/altera_stubs.sv
+sim/models/sdram_model.sv
+sim/models/psram_model.sv
+sim/models/sram_model.sv
+sim/top/pll_pocket_model.sv
+upstream/core-template/src/fpga/apf/common.v
+upstream/core-template/src/fpga/apf/mf_datatable.v
+upstream/core-template/src/fpga/core/core_bridge_cmd.v
+rtl/top/core_top.v
+build/ss/vcd/neogeo_pocket_ss.v
+rtl/ss/ss_core.sv
+rtl/ss/ss_engine.sv
+rtl/ss/ss_dpram.sv
+rtl/cd/cdd_drive.sv
+rtl/cd/cd_host.sv
+rtl/cd/cd_mount.sv
+rtl/cd/cd_ring_wr.sv
+rtl/pocket/apf_loader.sv
+rtl/pocket/video_out.sv
+rtl/pocket/audio_i2s.sv
+rtl/pocket/sdram_ctrl.sv
+rtl/pocket/cram_ctrl.sv

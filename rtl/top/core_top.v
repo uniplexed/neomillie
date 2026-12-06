@@ -320,6 +320,34 @@ end
     wire     [31:0] rtc_time_bcd;
     wire            rtc_valid;
 
+`ifdef NEOGEO_SS
+    // Save states: the console is the save state netlist of neogeo_pocket (tools/ss_gen.py) and rtl/ss/ss_engine.sv
+    // answers the Pocket's commands
+    wire            savestate_supported = 1;
+    wire    [31:0]  savestate_addr, savestate_size, savestate_maxloadsize, ss_rd_data;
+    wire            savestate_start, savestate_start_ack, savestate_start_busy, savestate_start_ok, savestate_start_err;
+    wire            savestate_load, savestate_load_ack, savestate_load_busy, savestate_load_ok, savestate_load_err;
+    wire            save_quiet, ss_freeze, ss_restore, ss_mem_we, ss_mem_rd, ss_busy;
+    wire     [4:0]  ss_mem_sel;
+    wire    [15:0]  ss_mem_addr;
+`ifdef NEOGEO_CD
+    wire    [31:0]  ss_mem_wdata, ss_mem_rdata;        // ss_core.sv's SS_MEM_DW
+`else
+    wire    [25:0]  ss_mem_wdata, ss_mem_rdata;
+`endif
+    wire            ss_shift_48, ss_si_48, ss_so_48, ss_shift_48n, ss_si_48n, ss_so_48n, ss_shift_96, ss_si_96, ss_so_96;
+    wire            ss_bk_req, ss_bk_we, ss_bk_ack;
+    wire    [1:0]   ss_bk_chip;
+    wire    [24:0]  ss_bk_addr;
+    wire    [15:0]  ss_bk_wdata, ss_bk_rdata;
+`elsif NEOGEO_SS_PROBE
+    // The save state probe answers with a dummy blob (rtl/test/ss_probe.sv), debug builds only
+    wire            savestate_supported = 1;
+    wire    [31:0]  savestate_addr, savestate_size, savestate_maxloadsize, ss_probe_rd_data;
+    wire            savestate_start, savestate_start_ack, savestate_start_busy, savestate_start_ok;
+    wire            savestate_start_err = 0;
+    wire            savestate_load, savestate_load_ack, savestate_load_busy, savestate_load_ok, savestate_load_err;
+`else
     wire            savestate_supported = 0;
     wire    [31:0]  savestate_addr = 0;
     wire    [31:0]  savestate_size = 0;
@@ -336,6 +364,7 @@ end
     wire            savestate_load_busy = 0;
     wire            savestate_load_ok = 0;
     wire            savestate_load_err = 0;
+`endif
 
     wire            osnotify_inmenu;
 
@@ -558,6 +587,21 @@ apf_loader #(.RESET_HOLD_CLKS(RESET_HOLD_CLKS)) loader (
     wire    [23:0]  disc_end, bin_sectors;
     wire    [79:0]  toc_rd_entry;
     wire    [3:0]   disc_reason;
+`ifdef NEOGEO_SS
+// While the console is frozen for a save state its chains shift through fr_req, and cd_host, which runs on, would take
+// every change for a request. So cd_host sees fr_req as it was before the freeze until a clock after the release; on
+// that clock cd_resync has the core's fetch clients forget the bank and line fr_req up with fr_done (cd_fetch.sv)
+    reg             fr_req_held = 0, ss_busy_d = 0;
+    always @(posedge clk_48m) begin
+        ss_busy_d <= ss_busy;
+        if (!ss_busy && !ss_busy_d) fr_req_held <= fr_req;
+    end
+    wire            fr_req_host = ss_busy | ss_busy_d ? fr_req_held : fr_req;
+    wire            cd_resync = ss_busy_d & ~ss_busy;
+`else
+    wire            fr_req_host = fr_req;
+    wire            cd_resync = 1'b0;
+`endif
 `ifdef NEOGEO_WAIT_COUNTER
     wire            wait_save_done;
     wire    [2:0]   wait_save_err;
@@ -576,7 +620,7 @@ cd_host cd_host (
     .bridge_rd(bridge_rd), .bridge_rd_data(cd_host_rd_data),
     .mr_req(mr_req), .mr_kind(mr_kind), .mr_slot(mr_slot), .mr_offset(mr_offset), .mr_len(mr_len), .mr_bank_slot(mr_bank_slot),
     .mr_done(mr_done), .mr_err(mr_err), .rs_hold(rs_busy), .rs_free(rs_host_free),
-    .fr_req(fr_req), .fr_slot(fr_slot), .fr_offset(fr_offset), .fr_bridge(fr_bridge), .fr_len(fr_len), .fr_done(fr_done), .fr_err(fr_err),
+    .fr_req(fr_req_host), .fr_slot(fr_slot), .fr_offset(fr_offset), .fr_bridge(fr_bridge), .fr_len(fr_len), .fr_done(fr_done), .fr_err(fr_err),
 `ifdef NEOGEO_WAIT_COUNTER
     .ws_req(wait_save_now), .ws_done(wait_save_done), .ws_err(wait_save_err),
 `endif
@@ -613,10 +657,49 @@ cd_ring_wr cd_ring_wr (
     wire    [31:0]  pocket_rd_data = loader_rd_data;
 `endif
 
-`ifdef NEOGEO_WAIT_COUNTER
+`ifdef NEOGEO_SS_PROBE
+ss_probe ss_probe (
+    .clk_74a(clk_74a), .bridge_addr(bridge_addr), .bridge_rd(bridge_rd), .bridge_wr(bridge_wr),
+    .bridge_wr_data(bridge_wr_data), .bridge_rd_data(ss_probe_rd_data),
+    .savestate_addr(savestate_addr), .savestate_size(savestate_size), .savestate_maxloadsize(savestate_maxloadsize),
+    .savestate_start(savestate_start), .savestate_start_ack(savestate_start_ack), .savestate_start_busy(savestate_start_busy),
+    .savestate_start_ok(savestate_start_ok),
+    .savestate_load(savestate_load), .savestate_load_ack(savestate_load_ack), .savestate_load_busy(savestate_load_busy),
+    .savestate_load_ok(savestate_load_ok), .savestate_load_err(savestate_load_err)
+);
+`endif
+
+`ifdef NEOGEO_SS
+ss_core ss_core (
+    .clk_74a(clk_74a), .CLK_96M(clk_96m), .CLK_48M(clk_48m),
+    .bridge_addr(bridge_addr), .bridge_rd(bridge_rd), .bridge_wr(bridge_wr), .bridge_wr_data(bridge_wr_data),
+    .bridge_rd_data(ss_rd_data),
+    .savestate_addr(savestate_addr), .savestate_size(savestate_size), .savestate_maxloadsize(savestate_maxloadsize),
+    .savestate_start(savestate_start), .savestate_start_ack(savestate_start_ack), .savestate_start_busy(savestate_start_busy),
+    .savestate_start_ok(savestate_start_ok), .savestate_start_err(savestate_start_err),
+    .savestate_load(savestate_load), .savestate_load_ack(savestate_load_ack), .savestate_load_busy(savestate_load_busy),
+    .savestate_load_ok(savestate_load_ok), .savestate_load_err(savestate_load_err),
+    .ss_quiet(save_quiet), .ss_freeze(ss_freeze), .ss_restore(ss_restore), .ss_mem_sel(ss_mem_sel),
+    .ss_mem_addr(ss_mem_addr), .ss_mem_wdata(ss_mem_wdata), .ss_mem_we(ss_mem_we), .ss_mem_rd(ss_mem_rd),
+    .ss_mem_rdata(ss_mem_rdata),
+    .ss_shift_CLK_48M(ss_shift_48), .ss_si_CLK_48M(ss_si_48), .ss_so_CLK_48M(ss_so_48),
+    .ss_shift_CLK_48M_neg(ss_shift_48n), .ss_si_CLK_48M_neg(ss_si_48n), .ss_so_CLK_48M_neg(ss_so_48n),
+    .ss_shift_CLK_96M(ss_shift_96), .ss_si_CLK_96M(ss_si_96), .ss_so_CLK_96M(ss_so_96),
+    .ss_bk_req(ss_bk_req), .ss_bk_we(ss_bk_we), .ss_bk_chip(ss_bk_chip), .ss_bk_addr(ss_bk_addr), .ss_bk_wdata(ss_bk_wdata),
+    .ss_bk_rdata(ss_bk_rdata), .ss_bk_ack(ss_bk_ack),
+    .ss_busy(ss_busy)
+);
+assign bridge_rd_data = bridge_addr[31:24] == 8'hF8 ? cmd_bridge_rd_data :
+                        bridge_addr[31:28] == 4'h9  ? ss_rd_data :
+                        pocket_rd_data;
+`elsif NEOGEO_WAIT_COUNTER
     wire    [31:0]  wait_rd_data;
 assign bridge_rd_data = bridge_addr[31:24] == 8'hF8 ? cmd_bridge_rd_data :
-                        bridge_addr[31:28] == 4'h8  ? wait_rd_data : pocket_rd_data;
+                        bridge_addr[31:28] == 4'h8  ? wait_rd_data :
+`ifdef NEOGEO_SS_PROBE
+                        bridge_addr[31:28] == 4'h9  ? ss_probe_rd_data :
+`endif
+                        pocket_rd_data;
 `else
 assign bridge_rd_data = bridge_addr[31:24] == 8'hF8 ? cmd_bridge_rd_data : pocket_rd_data;
 `endif
@@ -674,7 +757,20 @@ wait_counter #(.RD_WAIT(`NEOGEO_RD_WAIT), .CD(WAIT_CD)) wait_ctr (
 );
 `endif
 
+`ifdef NEOGEO_SS
+neogeo_pocket_ss neogeo (
+    .save_quiet(save_quiet), .ss_freeze(ss_freeze), .ss_restore(ss_restore), .ss_mem_sel(ss_mem_sel),
+    .ss_mem_addr(ss_mem_addr), .ss_mem_wdata(ss_mem_wdata), .ss_mem_we(ss_mem_we), .ss_mem_rd(ss_mem_rd),
+    .ss_mem_rdata(ss_mem_rdata),
+    .ss_shift_CLK_48M(ss_shift_48), .ss_si_CLK_48M(ss_si_48), .ss_so_CLK_48M(ss_so_48),
+    .ss_shift_CLK_48M_neg(ss_shift_48n), .ss_si_CLK_48M_neg(ss_si_48n), .ss_so_CLK_48M_neg(ss_so_48n),
+    .ss_shift_CLK_96M(ss_shift_96), .ss_si_CLK_96M(ss_si_96), .ss_so_CLK_96M(ss_so_96),
+    .ss_bk_req(ss_bk_req), .ss_bk_we(ss_bk_we), .ss_bk_chip(ss_bk_chip), .ss_bk_addr(ss_bk_addr), .ss_bk_wdata(ss_bk_wdata),
+    .ss_bk_rdata(ss_bk_rdata), .ss_bk_ack(ss_bk_ack),
+`else
 neogeo_pocket neogeo (
+    .ss_bk_req(1'b0), .ss_bk_we(1'b0), .ss_bk_chip(2'd0), .ss_bk_addr(25'd0), .ss_bk_wdata(16'd0), .ss_bk_rdata(), .ss_bk_ack(),
+`endif
     .CLK_96M(clk_96m), .CLK_48M(clk_48m), .pll_locked(pll_locked), .RESET(~pll_locked),
     .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout),
     .ioctl_download(ioctl_download), .ioctl_idx(ioctl_idx),
@@ -692,6 +788,7 @@ neogeo_pocket neogeo (
 `endif
 `endif
 `ifdef NEOGEO_CD
+    .cd_resync(cd_resync),
     .fr_req(fr_req), .fr_slot(fr_slot), .fr_offset(fr_offset), .fr_bridge(fr_bridge), .fr_len(fr_len), .fr_done(fr_done), .fr_err(fr_err),
     .bank_rd_addr(bank_rd_addr), .bank_rd_q(bank_rd_q),
     .disc_present(disc_present), .disc_loading(disc_loading), .track_count(track_count), .disc_end(disc_end),
@@ -717,7 +814,12 @@ neogeo_pocket neogeo (
 video_out video (
     // Held through every relock: the FIFO seeds its pointers only after a reset
     .rst(~pll_locked | pll_reconfiguring | apf_core_reset),
+`ifdef NEOGEO_SS
+    // Frozen, the console's ce_pix may hold high: no pixels then; the FIFO reseeds itself after (fifo_err)
+    .CLK_48M(clk_48m), .ce_pix(ce_pix & ~ss_busy), .r(r), .g(g), .b(b), .hs(hs), .vs(vs),
+`else
     .CLK_48M(clk_48m), .ce_pix(ce_pix), .r(r), .g(g), .b(b), .hs(hs), .vs(vs),
+`endif
     .hblank(core_hblank), .vblank(core_vblank),
     .width320(width320), .slot(video_slot), .pal(status[3]), .x_off(screen_x), .y_off(screen_y),
     .CLK_PIX(clk_pix), .CLK_PIX_90(clk_pix_90),

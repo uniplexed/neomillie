@@ -22,7 +22,7 @@ svg{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
 <path class="a" marker-end="url(#ah)" d="M644 73 L656 73"/>
 <text class="band" x="14" y="150">THE CD DRIVE, REBUILT</text>
 <rect class="box cd" x="14" y="160" width="228" height="92" rx="8"/><text class="t" x="27" y="184">Decoder</text><text class="s" x="27" y="203">offers each data sector to</text><text class="s" x="27" y="219">the 68K, which copies it</text><text class="s" x="27" y="235">into memory</text>
-<rect class="box cd" x="256" y="160" width="228" height="92" rx="8"/><text class="t" x="268" y="184">Sector fetch</text><text class="s" x="268" y="203">reads sectors five ahead of</text><text class="s" x="268" y="219">the drive; with CD Turbo 4x,</text><text class="s" x="268" y="235">256 in a ring in SDRAM</text>
+<rect class="box cd" x="256" y="160" width="228" height="92" rx="8"/><text class="t" x="268" y="184">Sector fetch</text><text class="s" x="268" y="203">reads sectors five ahead of</text><text class="s" x="268" y="219">the drive; with Fast Loading,</text><text class="s" x="268" y="235">256 in a ring in SDRAM</text>
 <rect class="box cd" x="497" y="160" width="228" height="92" rx="8"/><text class="t" x="510" y="184">Drive model</text><text class="s" x="510" y="203">seeks, plays and answers the</text><text class="s" x="510" y="219">BIOS; 1x or 2x by CD/CDZ,</text><text class="s" x="510" y="235">up to 4x by Turbo</text>
 <rect class="box cd" x="738" y="160" width="228" height="92" rx="8"/><text class="t" x="752" y="184">Disc mount</text><text class="s" x="752" y="203">reads the CUE: the tracks,</text><text class="s" x="752" y="219">data or audio, and where</text><text class="s" x="752" y="235">each one starts</text>
 <path class="a" marker-end="url(#ah)" d="M369 112 L369 158"/>
@@ -33,7 +33,7 @@ svg{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
 <path class="a" marker-end="url(#ah)" d="M497 206 L485 206"/>
 <path class="a" marker-end="url(#ah)" d="M256 206 L244 206"/>
 <text class="band" x="14" y="290">THE CONSOLE</text>
-<rect class="box con" x="14" y="300" width="179" height="92" rx="8"/><text class="t" x="27" y="324">68K processor</text><text class="s" x="27" y="343">runs the BIOS and the game,</text><text class="s" x="27" y="359">reads the buttons; 12, 16</text><text class="s" x="27" y="375">or 24 MHz by 68K Clock</text>
+<rect class="box con" x="14" y="300" width="179" height="92" rx="8"/><text class="t" x="27" y="324">68K processor</text><text class="s" x="27" y="343">runs the BIOS and the game,</text><text class="s" x="27" y="359">reads the buttons; 12, 16</text><text class="s" x="27" y="375">or 24 MHz by CPU Overclock</text>
 <rect class="box con" x="207" y="300" width="179" height="92" rx="8"/><text class="t" x="220" y="324">Video chip</text><text class="s" x="220" y="343">draws the sprites and the</text><text class="s" x="220" y="359">text layer, line by line</text>
 <rect class="box out" x="400" y="300" width="179" height="92" rx="8"/><text class="t" x="413" y="324">Picture out</text><text class="s" x="413" y="343">304 or 320 wide, PAL,</text><text class="s" x="413" y="359">position, and the scaler&#x27;s</text><text class="s" x="413" y="375">aspect ratio</text>
 <rect class="box con" x="594" y="300" width="179" height="92" rx="8"/><text class="t" x="607" y="324">Sound</text><text class="s" x="607" y="343">Z80 processor and YM2610:</text><text class="s" x="607" y="359">FM and samples, plus the</text><text class="s" x="607" y="375">disc&#x27;s music</text>

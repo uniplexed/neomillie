@@ -5,13 +5,18 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 
-"""Run Quartus map, fit, asm and sta for synth/<revision>, then the fit budget check."""
+"""Run Quartus map, fit, asm and sta for synth/<revision>, then the fit budget check.
+
+For the released cores it first generates their save state netlist (tools/ss_netlist_*.sh, into build/ss/)."""
+import os
 import pathlib
 import subprocess
 import sys
 
 QUARTUS_BIN = pathlib.Path(r"C:\altera_lite\25.1std\quartus\bin64")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+SH = pathlib.Path(r"C:\Program Files\Git\usr\bin\sh.exe")
+NETLIST = {"neogeo": "tools/ss_netlist_cart.sh", "neogeocd": "tools/ss_netlist_cd.sh"}
 
 
 def run(tool, rev, cwd):
@@ -23,6 +28,23 @@ def run(tool, rev, cwd):
     return r.returncode, r.stdout + r.stderr
 
 
+def netlist(script):
+    """The save state netlist of a released core, and first the Z80's, which Quartus makes from its VHDL."""
+    t80 = ROOT / "build" / "ss" / "T80pa_vqm.v"
+    if not t80.is_file():
+        cwd = ROOT / "synth" / "t80vqm"
+        for tool, args in (("quartus_map", ["t80"]), ("quartus_cdb", ["t80", "--vqm=t80.vqm"])):
+            print(f"== {tool} t80", flush=True)
+            subprocess.run([str(QUARTUS_BIN / f"{tool}.exe"), *args], cwd=cwd, check=True, stdout=subprocess.DEVNULL)
+        t80.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([sys.executable, "tools/ss_gen.py", "--top", "T80pa", "--abc", "--plain",
+                        "--out", "build/ss/T80pa_vqm.v", "tools/ss_cells.sv", "synth/t80vqm/t80.vqm"], cwd=ROOT, check=True)
+    print(f"== {script}", flush=True)
+    sh = str(SH) if sys.platform == "win32" else "sh"
+    env = dict(os.environ, PATH=f"{SH.parent}{os.pathsep}{os.environ['PATH']}") if sys.platform == "win32" else None
+    subprocess.run([sh, script], cwd=ROOT, check=True, env=env)
+
+
 def main(argv):
     if len(argv) != 1:
         sys.exit("usage: build.py <revision>")
@@ -30,6 +52,9 @@ def main(argv):
     cwd = ROOT / "synth" / rev
     if not (cwd / f"{rev}.qpf").is_file():
         sys.exit(f"build: {cwd / (rev + '.qpf')} not found")
+
+    if rev in NETLIST:
+        netlist(NETLIST[rev])
 
     timing_ok = True
     for tool in ("quartus_map", "quartus_fit", "quartus_asm", "quartus_sta"):

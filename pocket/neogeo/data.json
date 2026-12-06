@@ -42,7 +42,7 @@
 					"name": "BIOS",
 					"id": 1,
 					"required": true,
-					"parameters": 65,
+					"parameters": 577,
 					"filename" : "uni-bios_4_0.rom",
 					"extensions": [
 						"rom", "sp1", "bin"

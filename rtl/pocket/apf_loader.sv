@@ -326,7 +326,9 @@ wire reset_restart = ~reset_n | ~dataslot_allcomplete | reconfiguring | slot_wr
                    | (settings_wr && bridge_addr[11:0] == REG_SYSTEM_TYPE && bridge_wr_data[0] != system_type)
                    | (settings_wr && bridge_addr[11:0] == REG_CPU_CLOCK && bridge_wr_data[1:0] != cpu_clock)
                    | (CD_BUILD && settings_wr && bridge_addr[11:0] == REG_CD_TYPE && bridge_wr_data[0] != cd_type)
-                   | (CD_BUILD && settings_wr && bridge_addr[11:0] == REG_CD_TURBO && bridge_wr_data[0] != cd_turbo);
+                   | (CD_BUILD && settings_wr && bridge_addr[11:0] == REG_CD_TURBO && bridge_wr_data[0] != cd_turbo)
+                   | (settings_wr && bridge_addr[11:0] == REG_CART_REGION && bridge_wr_data[1:0] != cart_region)
+                   | (CD_BUILD && settings_wr && bridge_addr[11:0] == REG_CD_REGION && bridge_wr_data[1:0] != cd_region);
 
 always @(posedge clk_74a) begin
     if (reset_restart) reset_timer <= 26'(RESET_HOLD_CLKS);

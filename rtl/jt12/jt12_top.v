@@ -182,6 +182,7 @@ assign adpcmA_r = snd_enable[1] ? adpcmAt_r : 16'd0;
 assign adpcmB_l = snd_enable[2] ? adpcmBt_l : 16'd0;
 assign adpcmB_r = snd_enable[2] ? adpcmBt_r : 16'd0;
 wire  [13:0] op_result_hdt;
+wire  [13:0] op_result_hd;   // POCKET: declared before its first use (was after gen_adpcm), so no tool makes it an implicit net
 assign op_result_hd = snd_enable[0] ? op_result_hdt : 14'd0;
 
 assign debug_view = { 4'd0, flag_B, flag_A, div_setting };
@@ -514,7 +515,6 @@ endgenerate
 `endif
 
 wire    [ 8:0]  op_result;
-wire    [13:0]  op_result_hd;
 `ifndef NOFM
 
 jt12_pg #(.num_ch(num_ch)) u_pg(

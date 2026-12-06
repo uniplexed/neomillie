@@ -151,7 +151,7 @@ module tb_cd_ring;
                  n_flush = dbg_ring[47:32];
 
     cd_ring dut (
-        .CLK_48M(clk48), .nRESET, .disc_present,
+        .CLK_48M(clk48), .nRESET, .disc_present, .resync(1'b0),
         .req_lba, .req_audio, .req_file, .req_file_lba, .req_valid, .req_done,
         .file_bytes,
         .fr_req, .fr_slot, .fr_offset, .fr_bridge, .fr_len, .fr_done, .fr_err,
