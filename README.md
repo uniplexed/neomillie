@@ -6,7 +6,7 @@
 
 <p align="center">NeoMillie is free. If it is useful to you, <a href="#supporting-the-project">a donation</a> helps keep it going.</p>
 
-NeoMillie plays Neo Geo games on the Analogue Pocket. It is the MiSTer project's current Neo Geo RTL with a new hardware
+NeoMillie plays Neo Geo AES/MVS/CD games on the Analogue Pocket. It is the MiSTer project's current Neo Geo RTL with a new hardware
 layer for the Pocket, and it comes as two cores:
 
 | Core | What it runs |
