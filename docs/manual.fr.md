@@ -80,8 +80,9 @@ de la Pocket, allez dans Core Settings et choisissez le `.cue` du disque sur l'e
 lance. Pour changer de disque, choisissez un autre `.cue` de la même façon. Pour un jeu qui demande un autre disque,
 utilisez Lid Open dans le menu.
 
-> **L'entrée Disc n'affiche que les fichiers `.cue`.** Si votre disque n'est pas encore un `.cue` avec un seul `.bin`,
-> convertissez-le d'abord avec le NeoMillieCD Converter.
+> **Chargez le `.cue` d'un disque fait avec le NeoMillieCD Converter.** L'entrée Disc n'affiche que les fichiers `.cue`, et
+> c'est le `.cue` qui fait jouer correctement la musique dans tous les jeux. Si votre disque n'est pas encore un `.cue`
+> avec un seul `.bin`, convertissez-le d'abord avec le NeoMillieCD Converter.
 
 Pour quitter l'un ou l'autre core, ouvrez le menu de la Pocket et choisissez Quit. La Pocket écrit alors vos sauvegardes
 sur la carte SD, donc utilisez Quit plutôt que d'éteindre la Pocket en pleine partie.

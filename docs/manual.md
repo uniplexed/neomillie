@@ -73,8 +73,9 @@ CD core: open openFPGA, then Neo Geo CD, then NeoMillieCD. The BIOS loads and sh
 menu, go to Core Settings and pick the disc's `.cue` on the Disc entry. The BIOS finds the disc and starts it. To change
 discs, pick another `.cue` the same way. For a game that asks for another disc, use Lid Open in the menu.
 
-> **The Disc entry lists only `.cue` files.** If your disc is not already a `.cue` with one `.bin`, convert it first
-> ([Disc images](#disc-images)).
+> **Load the `.cue` of a disc made with the NeoMillieCD Converter.** The Disc entry lists only `.cue` files, and the `.cue`
+> is what makes the music play correctly in every game. If your disc is not already a `.cue` with one `.bin`, convert it
+> first ([Disc images](#disc-images)).
 
 To leave either core, open the Pocket's menu and choose Quit. The Pocket writes your saves to the SD card then, so use
 Quit rather than switching the Pocket off mid-game.

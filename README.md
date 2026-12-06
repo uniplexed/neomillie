@@ -125,8 +125,9 @@ Discs, in `Assets/ngcd/common/`: `uni-bioscd.rom` (the UniBIOS CD, 524,288 bytes
 with its `.cue` and `.bin`. On the Pocket open openFPGA, then Neo Geo CD, then NeoMillieCD, and pick the `.cue` on the Disc
 entry of Core Settings.
 
-> **The Disc entry lists only `.cue` files.** If your disc is not already a `.cue` with one `.bin`, convert it first
-> with the NeoMillieCD Converter.
+> **Load the `.cue` of a disc made with the NeoMillieCD Converter.** The Disc entry lists only `.cue` files, and the `.cue`
+> is what makes the music play correctly in every game. If your disc is not already a `.cue` with one `.bin`, convert it
+> first with the NeoMillieCD Converter.
 
 The [manual](docs/manual.md#what-you-need) lists each file. For discs kept in other formats, use the NeoMillieCD
 Converter, whose zips are attached to the same release; the [manual](docs/manual.md#disc-images) explains how.

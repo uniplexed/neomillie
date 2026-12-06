@@ -80,8 +80,9 @@ Bildschirm. Öffne das Pocket-Menü, geh zu Core Settings und wähle beim Eintra
 findet die Disc und startet sie. Für einen Discwechsel wählst du auf dieselbe Weise eine andere `.cue`. Verlangt ein
 Spiel eine andere Disc, nimm Lid Open im Menü.
 
-> **Der Eintrag Disc zeigt nur `.cue`-Dateien an.** Liegt deine Disc noch nicht als `.cue` mit einer `.bin` vor,
-> konvertiere sie zuerst mit dem NeoMillieCD Converter.
+> **Lade die `.cue` einer Disc, die mit dem NeoMillieCD Converter erstellt wurde.** Der Eintrag Disc zeigt nur `.cue`-Dateien
+> an, und erst die `.cue` sorgt dafür, dass die Musik in allen Spielen richtig läuft. Liegt deine Disc noch nicht als
+> `.cue` mit einer `.bin` vor, konvertiere sie zuerst mit dem NeoMillieCD Converter.
 
 Zum Verlassen eines Cores öffnest du das Pocket-Menü und wählst Quit. Dabei schreibt der Pocket deine Spielstände auf die
 SD-Karte, nimm also Quit, statt den Pocket mitten im Spiel auszuschalten.

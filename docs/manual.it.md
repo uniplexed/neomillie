@@ -77,8 +77,9 @@ Core CD: apri openFPGA, poi Neo Geo CD, poi NeoMillieCD. Il BIOS si carica e mos
 Pocket, vai in Core Settings e scegli il `.cue` del disco nella voce Disc. Il BIOS trova il disco e lo avvia. Per cambiare
 disco, scegli un altro `.cue` allo stesso modo. Per un gioco che chiede un altro disco, usa Lid Open nel menu.
 
-> **La voce Disc mostra solo i file `.cue`.** Se il tuo disco non è già un `.cue` con un solo `.bin`, prima convertilo
-> con il NeoMillieCD Converter.
+> **Carica il `.cue` di un disco fatto con il NeoMillieCD Converter.** La voce Disc mostra solo i file `.cue`, ed è il
+> `.cue` che fa suonare correttamente la musica in tutti i giochi. Se il tuo disco non è già un `.cue` con un solo `.bin`,
+> prima convertilo con il NeoMillieCD Converter.
 
 Per uscire da un core, apri il menu del Pocket e scegli Quit. È allora che il Pocket scrive i tuoi salvataggi sulla
 scheda SD, quindi usa Quit invece di spegnere il Pocket a metà partita.

@@ -64,7 +64,7 @@ NeoMillie は、Analogue Pocket でネオジオのゲームを遊ぶためのコ
 
 CD版コア: openFPGA を開き、Neo Geo CD、NeoMillieCD の順に選びます。BIOS が読み込まれ、BIOS の画面が表示されます。Pocket のメニューを開いて Core Settings に入り、Disc の項目でディスクの `.cue` を選ぶと、BIOS がディスクを見つけて起動します。ディスクを交換するときは、同じ方法で別の `.cue` を選びます。ゲームが別のディスクを求めたときは、メニューの Lid Open を使ってください。
 
-> **Disc の項目に表示されるのは `.cue` ファイルだけです。** ディスクがまだ「`.cue` と `.bin` 1つ」の形式でない場合は、先に NeoMillieCD Converter で変換してください。
+> **NeoMillieCD Converter で作ったディスクの `.cue` を読み込んでください。** Disc の項目に表示されるのは `.cue` ファイルだけで、すべてのゲームで音楽が正しく鳴るのは `.cue` を読み込んだときです。ディスクがまだ「`.cue` と `.bin` 1つ」の形式でない場合は、先に NeoMillieCD Converter で変換してください。
 
 どちらのコアも、終了するときは Pocket のメニューを開いて Quit を選びます。このとき Pocket がセーブデータを SD カードに書き込むので、ゲームの途中で電源を切らずに Quit で終了してください。
 
