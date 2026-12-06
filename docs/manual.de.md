@@ -248,7 +248,9 @@ von MiSTer annimmt. Die Dateien haben keine Endung:
 
 ### Der Name des Ordners
 
-Jedes Spiel in der Liste des Cores ist eine JSON-Datei in `Assets/ng/uniplexed.NeoMillie/`, benannt nach dem Spiel.
+Jedes Spiel in der Liste des Cores ist eine JSON-Datei in `Assets/ng/uniplexed.NeoMillie/`, benannt nach dem Spiel. Ein
+Klon-Set (eine andere Ausgabe, ein Bootleg oder ein Hack) liegt im Unterordner `_alternatives/`, den der Pocket als
+Ordner zeigt.
 Öffne sie in einem Texteditor: `data_path` ist der Name des Ordners, den das Spiel erwartet, und `data_slots` die Liste
 der Dateien, die es lädt. Der Name ist der Kurzname des Sets, meist der von MAME:
 
@@ -286,7 +288,9 @@ oder neuer (unter Windows heißt der Befehl eventuell `py` statt `python`). Im H
 Es verschiebt die JSON-Datei jedes Spiels, dem eine Datei fehlt, nach `uniplexed-NeoMillie-hidden/` im Hauptverzeichnis
 der Karte und sagt, wie viele Spiele in der Liste bleiben. Starte es nach dem Hinzufügen von Spielen erneut: Spiele,
 deren Dateien jetzt auf der Karte sind, kommen zurück. Eine neue Version des Cores, über die Karte entpackt, bringt die
-ganze Liste zurück, also starte es auch nach einem Update erneut. Um wieder jedes Spiel anzuzeigen:
+ganze Liste zurück, also starte es auch nach einem Update erneut. Es verschiebt
+auch die Memory Card eines Klon-Sets, die mit 0.6.1 oder früher gespeichert wurde, nach `_alternatives/`, wo der Pocket
+sie jetzt sucht. Um wieder jedes Spiel anzuzeigen:
 
     python uniplexed-NeoMillie-games.py --all
 
@@ -421,7 +425,7 @@ vor allem gegen Verlangsamungen in vollen Szenen da; 12 MHz ist das Original.
 
 | Core | Spielstand | Datei auf der SD-Karte |
 |---|---|---|
-| Cartridge | Memory Card, eine pro Spiel | `Saves/ng/uniplexed.NeoMillie/`, nach dem Spiel benannt, `.sav` |
+| Cartridge | Memory Card, eine pro Spiel | `Saves/ng/uniplexed.NeoMillie/`, nach dem Spiel benannt, `.sav`; die eines Klon-Sets in `_alternatives/` |
 | Cartridge, MVS-Modus | Backup-RAM: die Einstellungen der Platine, Highscores und Buchhaltung | `Saves/ng/common/backup.bak` |
 | CD | Memory Card, eine für alle Discs | `Saves/ngcd/common/uni-bioscd.sav` |
 

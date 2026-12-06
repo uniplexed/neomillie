@@ -239,7 +239,9 @@ core Neo Geo di MiSTer. I file non hanno estensione:
 
 ### Il nome della cartella
 
-Ogni gioco dell'elenco del core è un file JSON in `Assets/ng/uniplexed.NeoMillie/`, con il nome del gioco. Aprilo con
+Ogni gioco dell'elenco del core è un file JSON in `Assets/ng/uniplexed.NeoMillie/`, con il nome del gioco. Un set
+clone (un'altra edizione, un bootleg o un hack) è nella sua cartella `_alternatives/`, che la Pocket mostra come una
+cartella. Aprilo con
 un editor di testo: `data_path` è il nome della cartella che il gioco si aspetta, e `data_slots` l'elenco dei file che
 carica. Il nome è quello breve del set, di solito quello di MAME:
 
@@ -277,7 +279,8 @@ Windows il comando può essere `py` invece di `python`). Dalla radice della sche
 Sposta il JSON di ogni gioco a cui manca un file in `uniplexed-NeoMillie-hidden/`, nella radice della scheda, e dice
 quanti giochi restano nell'elenco. Eseguilo di nuovo dopo aver aggiunto dei giochi: quelli i cui file ora sono sulla
 scheda tornano nell'elenco. Una nuova versione del core decompressa sulla scheda riporta l'elenco completo, quindi
-eseguilo di nuovo anche dopo un aggiornamento. Per vedere di nuovo tutti i giochi:
+eseguilo di nuovo anche dopo un aggiornamento. Sposta anche in `_alternatives/` la memory card di un set clone
+salvata con la 0.6.1 o precedenti, dove ora la Pocket la cerca. Per vedere di nuovo tutti i giochi:
 
     python uniplexed-NeoMillie-games.py --all
 
@@ -407,7 +410,7 @@ soprattutto contro i rallentamenti nelle scene affollate, e 12 MHz è il valore 
 
 | Core | Salvataggio | File sulla scheda SD |
 |---|---|---|
-| Cartucce | Memory card, una per gioco | `Saves/ng/uniplexed.NeoMillie/`, col nome del gioco, `.sav` |
+| Cartucce | Memory card, una per gioco | `Saves/ng/uniplexed.NeoMillie/`, col nome del gioco, `.sav`; quella di un set clone nella sua `_alternatives/` |
 | Cartucce, modalità MVS | RAM di backup: le impostazioni della scheda, i record e la contabilità | `Saves/ng/common/backup.bak` |
 | CD | Memory card, una per tutti i dischi | `Saves/ngcd/common/uni-bioscd.sav` |
 

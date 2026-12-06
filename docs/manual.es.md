@@ -241,7 +241,8 @@ el core Neo Geo de MiSTer. Los ficheros no llevan extensión:
 
 ### El nombre de la carpeta
 
-Cada juego de la lista del core es un fichero JSON en `Assets/ng/uniplexed.NeoMillie/`, con el nombre del juego. Ábrelo
+Cada juego de la lista del core es un fichero JSON en `Assets/ng/uniplexed.NeoMillie/`, con el nombre del juego. Un set
+clon (otra edición, un bootleg o un hack) está en su carpeta `_alternatives/`, que la Pocket muestra como una carpeta. Ábrelo
 con un editor de texto: `data_path` es el nombre de la carpeta que espera el juego, y `data_slots` la lista de ficheros
 que carga. El nombre es el nombre corto del set, normalmente el de MAME:
 
@@ -279,7 +280,8 @@ Windows el comando puede ser `py` en vez de `python`). Desde la raíz de la tarj
 Mueve el JSON de cada juego al que le falta un fichero a `uniplexed-NeoMillie-hidden/`, en la raíz de la tarjeta, y dice
 cuántos juegos quedan en la lista. Vuelve a ejecutarlo cuando añadas juegos: los que ya tienen sus ficheros en la
 tarjeta vuelven a la lista. Descomprimir una versión nueva del core sobre la tarjeta devuelve la lista completa, así que
-ejecútalo también después de actualizar. Para volver a ver todos los juegos:
+ejecútalo también después de actualizar. También pasa a `_alternatives/` la tarjeta de memoria de un set
+clon guardada con la 0.6.1 o anterior, que es donde la Pocket la busca ahora. Para volver a ver todos los juegos:
 
     python uniplexed-NeoMillie-games.py --all
 
@@ -409,7 +411,7 @@ ralentizaciones en escenas cargadas, y 12 MHz es el original.
 
 | Core | Guardado | Fichero en la tarjeta SD |
 |---|---|---|
-| Cartuchos | Tarjeta de memoria, una por juego | `Saves/ng/uniplexed.NeoMillie/`, con el nombre del juego, `.sav` |
+| Cartuchos | Tarjeta de memoria, una por juego | `Saves/ng/uniplexed.NeoMillie/`, con el nombre del juego, `.sav`; la de un set clon, en su `_alternatives/` |
 | Cartuchos, modo MVS | RAM de respaldo: la configuración de la placa, los récords y la contabilidad | `Saves/ng/common/backup.bak` |
 | CD | Tarjeta de memoria, una para todos los discos | `Saves/ngcd/common/uni-bioscd.sav` |
 

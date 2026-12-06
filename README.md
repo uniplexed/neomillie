@@ -33,6 +33,12 @@ in the issues help. Say which core, version, BIOS, game and settings.
 | BIOS from the menu | A BIOS picked in Core Settings stays picked; the cartridge core takes `sp-s2.sp1` and `neo-epo.sp1`, the CD core `top-sp1.bin` and `neocd.bin` |
 | Sound chip | jotego's reset timing for the YM2610 (jt12 `aad286d`) |
 
+### In the cartridge core
+
+| New | What it does |
+|---|---|
+| Clone sets apart | Other releases, bootlegs and hacks of a game are in an `_alternatives` folder of the game list, as in jotego's cores. If you installed 0.6.1 before 2026-12-06, run `uniplexed-NeoMillie-games.py` once after unzipping the new zip: it removes the old copies and moves those games' memory cards |
+
 ### In the CD core
 
 | New | What it does |

@@ -10,8 +10,9 @@
 The core's zip puts one instance JSON per supported game in Assets/ng/uniplexed.NeoMillie/, and the Pocket lists them
 all, whether the game's folder is on the card or not. This script moves the JSON of every game whose folder in
 Assets/ng/common/ lacks a file to uniplexed-NeoMillie-hidden/ at the card's root, and moves back the ones whose files
-are now there. --all moves every hidden game back. SD defaults to the folder this script is in, the card's root when it
-comes from the zip. Run it again after adding games or unzipping a new version. Python 3.8 or newer, standard library.
+are now there. --all moves every hidden game back. A clone set lives in _alternatives/, and so does its memory card in
+Saves/ng/{core}/: the script moves a card left at the top by a version before that. SD defaults to the folder this
+script is in, the card's root when it comes from the zip. Run it again after adding games or unzipping a new version. Python 3.8 or newer, standard library.
 """
 import argparse
 import json
@@ -21,6 +22,7 @@ import tempfile
 
 CORE = "uniplexed.NeoMillie"
 HIDDEN = "uniplexed-NeoMillie-hidden"
+ALT = "_alternatives"            # clone sets, as a folder of their own in the Pocket's list
 
 
 def has_files(sd, path):
@@ -35,27 +37,41 @@ def sync(sd, show_all):
     shown, hidden = sd / "Assets" / "ng" / CORE, sd / HIDDEN
     if not shown.is_dir():
         sys.exit(f"{shown} not found: give the SD card's root, where Assets is")
+    saves = sd / "Saves" / "ng" / CORE
+    for j in sorted((shown / ALT).glob("*.json")):
+        if (shown / j.name).exists():
+            (shown / j.name).unlink()       # a clone listed at the top by a version before _alternatives
+        old, new = saves / f"{j.stem}.sav", saves / ALT / f"{j.stem}.sav"
+        if old.exists() and not new.exists():
+            new.parent.mkdir(exist_ok=True)
+            old.replace(new)                # the Pocket keeps a game's memory card in the same subfolder as its JSON
     if hidden.is_dir():
-        for j in sorted(hidden.glob("*.json")):
-            if (shown / j.name).exists():
+        for j in sorted(hidden.rglob("*.json")):
+            rel = j.relative_to(hidden)
+            if (shown / rel).exists():
                 j.unlink()                  # a new version of the core brought it back: keep the new copy
             elif show_all or has_files(sd, j):
-                j.replace(shown / j.name)
+                (shown / rel).parent.mkdir(exist_ok=True)
+                j.replace(shown / rel)
     if not show_all:
-        for j in sorted(shown.glob("*.json")):
+        for j in sorted(shown.rglob("*.json")):
             if not has_files(sd, j):
-                hidden.mkdir(exist_ok=True)
-                j.replace(hidden / j.name)
-    if hidden.is_dir() and not any(hidden.iterdir()):
-        hidden.rmdir()
-    n_hidden = len(list(hidden.glob("*.json"))) if hidden.is_dir() else 0
-    return len(list(shown.glob("*.json"))), n_hidden
+                rel = j.relative_to(shown)
+                (hidden / rel).parent.mkdir(parents=True, exist_ok=True)
+                j.replace(hidden / rel)
+    for d in (hidden / ALT, hidden):
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+    n_hidden = len(list(hidden.rglob("*.json"))) if hidden.is_dir() else 0
+    return len(list(shown.rglob("*.json"))), n_hidden
 
 
 def selftest():
-    def game(sd, title, folder, files):
+    def game(sd, title, folder, files, sub=""):
         inst = {"instance": {"data_path": folder, "data_slots": [{"id": i, "filename": f} for i, f in enumerate(files)]}}
-        (sd / "Assets" / "ng" / CORE / f"{title}.json").write_text(json.dumps(inst), encoding="utf-8")
+        d = sd / "Assets" / "ng" / CORE / sub
+        d.mkdir(exist_ok=True)
+        (d / f"{title}.json").write_text(json.dumps(inst), encoding="utf-8")
 
     with tempfile.TemporaryDirectory() as t:
         sd = pathlib.Path(t)
@@ -74,6 +90,18 @@ def selftest():
         game(sd, "Game B", "b", ["prom"])                    # a new zip unzipped over the card
         assert sync(sd, False) == (2, 1) and (sd / HIDDEN / "Game B.json").exists()
         assert sync(sd, True) == (3, 0) and not (sd / HIDDEN).exists()
+        game(sd, "Game D", "d", ["prom"])                    # a clone left at the top by an older zip
+        game(sd, "Game D", "d", ["prom"], ALT)
+        game(sd, "Game E", "a", ["prom"], ALT)
+        (sd / "Saves" / "ng" / CORE).mkdir(parents=True)
+        (sd / "Saves" / "ng" / CORE / "Game E.sav").write_bytes(b"card")
+        assert sync(sd, False) == (3, 2) and not (sd / "Assets" / "ng" / CORE / "Game D.json").exists()
+        assert (sd / "Saves" / "ng" / CORE / ALT / "Game E.sav").read_bytes() == b"card"
+        assert (sd / HIDDEN / ALT / "Game D.json").exists()
+        (sd / "Assets" / "ng" / "common" / "d").mkdir()
+        (sd / "Assets" / "ng" / "common" / "d" / "prom").write_bytes(b"x")
+        assert sync(sd, False) == (4, 1) and (sd / "Assets" / "ng" / CORE / ALT / "Game D.json").exists()
+        assert not (sd / HIDDEN / ALT).exists()
     print("selftest passed")
 
 

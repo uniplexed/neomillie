@@ -182,6 +182,19 @@ On the 5CEBA4F23C8, of 18,480 ALMs and 308 M10K, with a budget of 16,600 ALMs an
 | NeoMillie 0.6.1, with save states | 11,807 | 273 |
 | NeoMillieCD 0.6.1, with save states | 16,076 | 276 |
 
+### Clone sets in `_alternatives` on the Pocket (2026-12-06)
+
+Firmware 2.7, NeoMillie 0.6.1 bitstream with the new game list: 180 JSON files at the top of
+`Assets/ng/uniplexed.NeoMillie/` and 86 clone sets in its `_alternatives/` (`tools/make_game_jsons.py`). Run by the
+owner, files checked over USB SD Access.
+
+| What | Result |
+|---|---|
+| `_alternatives` shows as a folder in the core's list | pass |
+| The King of Fighters '98 (NGH-2420) starts from it and plays | pass |
+| Memory card of a clone | written to `Saves/ng/uniplexed.NeoMillie/_alternatives/`, the same subfolder as its JSON. A clone's card saved by 0.6.1 sits at the top and is no longer found: `uniplexed-NeoMillie-games.py` moves it |
+| Save state of a clone | written to `Memories/Save States/uniplexed.NeoMillie/`, no subfolder, named after the game |
+
 ---
 
 NeoMillie is free. If it is useful to you, [donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=A72RAVHX98628).

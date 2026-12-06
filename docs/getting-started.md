@@ -40,7 +40,8 @@ them.
 
 To find the folder name for a game:
 
-1. Open its JSON in `Assets/ng/uniplexed.NeoMillie/` in a text editor.
+1. Open its JSON in `Assets/ng/uniplexed.NeoMillie/` in a text editor. Clone sets (other releases, bootlegs and hacks)
+   are in `_alternatives/` inside it.
 2. `data_path` is the folder name. `data_slots` lists the files that folder needs.
 
 The core does not read MAME zips or `.neo` files, and there is no converter. Many later games are encrypted in MAME's
@@ -56,7 +57,8 @@ at the card's root. It needs Python 3.8 or newer (on Windows the command may be 
     python uniplexed-NeoMillie-games.py
 
 It moves the JSON of each game with a missing file to `uniplexed-NeoMillie-hidden/` and prints how many games are left.
-Run it again after adding games, and after unzipping a new version of the core, which brings the full list back.
+Run it again after adding games, and after unzipping a new version of the core, which brings the full list back. It also moves a clone set's memory card saved by 0.6.1 or earlier into
+`_alternatives/`, where the Pocket now looks for it.
 `--all` shows every game again.
 
 ## 5. Play
@@ -72,9 +74,10 @@ Most people can skip this. The JSON files come from `tools/make_game_jsons.py`, 
 only the JSON files, from the repository root:
 
     git submodule update --init upstream/NeoGeo_MiSTer
-    python -c "import sys, pathlib; sys.path.insert(0, 'tools'); from make_game_jsons import json_files; d = pathlib.Path('games'); d.mkdir(exist_ok=True); [(d / n).write_bytes(b) for n, b in json_files()]"
+    python -c "import sys, pathlib; sys.path.insert(0, 'tools'); from make_game_jsons import json_files; d = pathlib.Path('games'); d.mkdir(exist_ok=True); [((d / n).parent.mkdir(exist_ok=True), (d / n).write_bytes(b)) for n, b in json_files()]"
 
-That writes 266 files to `games/`; copy them to `Assets/ng/uniplexed.NeoMillie/`. No ROM is read or needed. The sets the
+That writes 266 files to `games/`, 86 of them clone sets in `games/_alternatives/`; copy all of it to
+`Assets/ng/uniplexed.NeoMillie/`. No ROM is read or needed. The sets the
 XML describes as MAME file lists are left out, because the slots cannot load them.
 
 ## More

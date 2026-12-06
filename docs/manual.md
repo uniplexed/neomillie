@@ -228,7 +228,8 @@ have no extension:
 
 ### The folder's name
 
-Each game in the core's list is a JSON file in `Assets/ng/uniplexed.NeoMillie/`, named after the game. Open it in a
+Each game in the core's list is a JSON file in `Assets/ng/uniplexed.NeoMillie/`, named after the game. A clone set
+(another release, a bootleg or a hack) is in its `_alternatives/` folder, which the Pocket lists as a folder. Open it in a
 text editor: `data_path` is the name of the folder the game expects, and `data_slots` lists the files it loads. The
 name is the set's short name, usually MAME's:
 
@@ -264,7 +265,8 @@ card. It needs Python 3.8 or newer (on Windows the command may be `py` instead o
 
 It moves the JSON of each game that lacks a file to `uniplexed-NeoMillie-hidden/` at the card's root, and says how many
 games are left in the list. Run it again after adding games: those whose files are now on the card come back. A new
-version of the core unzipped over the card brings back the whole list, so run it again after an update. To list every
+version of the core unzipped over the card brings back the whole list, so run it again after an update. It also moves a
+clone set's memory card saved by 0.6.1 or earlier into `_alternatives/`, where the Pocket now looks for it. To list every
 game again:
 
     python uniplexed-NeoMillie-games.py --all
@@ -392,7 +394,7 @@ busy scenes, and 12 MHz is the original.
 
 | Core | Save | File on the SD card |
 |---|---|---|
-| Cartridge | Memory card, one for each game | `Saves/ng/uniplexed.NeoMillie/`, named after the game, `.sav` |
+| Cartridge | Memory card, one for each game | `Saves/ng/uniplexed.NeoMillie/`, named after the game, `.sav`; a clone set's in its `_alternatives/` |
 | Cartridge, MVS mode | Backup RAM: the board's settings, high scores and bookkeeping | `Saves/ng/common/backup.bak` |
 | CD | Memory card, one for all discs | `Saves/ngcd/common/uni-bioscd.sav` |
 

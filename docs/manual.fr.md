@@ -245,7 +245,9 @@ qu'accepte le core Neo Geo de MiSTer. Les fichiers n'ont pas d'extension :
 
 ### Le nom du dossier
 
-Chaque jeu de la liste du core est un fichier JSON dans `Assets/ng/uniplexed.NeoMillie/`, qui porte le nom du jeu.
+Chaque jeu de la liste du core est un fichier JSON dans `Assets/ng/uniplexed.NeoMillie/`, qui porte le nom du jeu. Un
+set clone (une autre édition, un bootleg ou un hack) est dans son dossier `_alternatives/`, que la Pocket affiche comme
+un dossier.
 Ouvrez-le dans un éditeur de texte : `data_path` est le nom du dossier qu'attend le jeu, et `data_slots` la liste des
 fichiers qu'il charge. Ce nom est le nom court du set, en général celui de MAME :
 
@@ -283,7 +285,9 @@ récent (sous Windows, la commande peut être `py` au lieu de `python`). Depuis 
 Le script déplace le JSON de chaque jeu auquel il manque un fichier vers `uniplexed-NeoMillie-hidden/`, à la racine de
 la carte, et indique combien de jeux restent dans la liste. Relancez-le après avoir ajouté des jeux : ceux dont les
 fichiers sont désormais sur la carte reviennent. Une nouvelle version du core décompressée sur la carte rétablit la
-liste complète, donc relancez-le aussi après une mise à jour. Pour afficher de nouveau tous les jeux :
+liste complète, donc relancez-le aussi après une mise à jour. Il déplace aussi
+vers `_alternatives/` la carte mémoire d'un set clone enregistrée avec la 0.6.1 ou avant, là où la Pocket la cherche
+désormais. Pour afficher de nouveau tous les jeux :
 
     python uniplexed-NeoMillie-games.py --all
 
@@ -415,7 +419,7 @@ chargements ; il sert surtout contre les ralentissements des scènes très anim�
 
 | Core | Sauvegarde | Fichier sur la carte SD |
 |---|---|---|
-| Cartouche | Carte mémoire, une par jeu | `Saves/ng/uniplexed.NeoMillie/`, au nom du jeu, `.sav` |
+| Cartouche | Carte mémoire, une par jeu | `Saves/ng/uniplexed.NeoMillie/`, au nom du jeu, `.sav` ; celle d'un set clone dans son `_alternatives/` |
 | Cartouche, mode MVS | RAM de sauvegarde : les réglages de la borne, les meilleurs scores et la comptabilité | `Saves/ng/common/backup.bak` |
 | CD | Carte mémoire, une pour tous les disques | `Saves/ngcd/common/uni-bioscd.sav` |
 

@@ -7,7 +7,7 @@
 
 """The cartridge core's game list, from MiSTer's romsets.xml: python tools/make_game_jsons.py --selftest
 
-json_files() yields (file name, bytes) of the instance JSONs in Assets/ng/{core}/. Each points at a game folder of
+json_files() yields (file name, bytes) of the instance JSONs in Assets/ng/{core}/, clone sets in its _alternatives/. Each points at a game folder of
 Assets/ng/common/ in the Darksoft layout (slots of pocket/neogeo/data.json) and writes the settings of apf_regs.svh
 that MiSTer's loader takes from the same XML attributes. A setting left out keeps its default, as changing game
 reloads the bitstream. Not in the XML, so kept here: V2_MASK and PROM1, which MiSTer learns from the files.
@@ -105,10 +105,20 @@ def instance(folder, writes, prom1):
     }}
 
 
+def is_clone(title, titles):
+    """A clone set: its title is another game's plus a note in brackets, or the note says bootleg, hack or Korean.
+    The XML names no parent; jotego's and the Coin-Op Collection's Pocket cores list clones in _alternatives."""
+    m = re.fullmatch(r"(.*?)\s*\(([^()]*)\)", title)
+    return bool(m) and (m[1] in titles or re.search(r"bootleg|hack|Korean", m[2]) is not None)
+
+
 def json_files():
-    """(file name, bytes) of the game list."""
-    for folder, title, writes, prom1 in sorted(games(), key=lambda g: g[1]):
-        yield f"{title}.json", json.dumps(instance(folder, writes, prom1), indent=4).encode()
+    """(file name, bytes) of the game list, clones under _alternatives/."""
+    g = sorted(games(), key=lambda x: x[1])
+    titles = {x[1] for x in g}
+    for folder, title, writes, prom1 in g:
+        sub = "_alternatives/" * is_clone(title, titles)
+        yield f"{sub}{title}.json", json.dumps(instance(folder, writes, prom1), indent=4).encode()
 
 
 def selfcheck():
@@ -118,7 +128,11 @@ def selfcheck():
         assert by_folder[folder][1:] == (title, writes, prom1), f"{folder} changed: {by_folder[folder]}"
     files = list(json_files())
     assert len(by_folder) == len(g) == len({n.lower() for n, _ in files}), "two games share a folder or a name"
-    assert all(re.fullmatch(r"[^\\/:*?\"<>|]+\.json", n) for n, _ in files)
+    assert all(re.fullmatch(r"(_alternatives/)?[^\\/:*?\"<>|]+\.json", n) for n, _ in files)
+    names = {n for n, _ in files}
+    alt = {n for n in names if n.startswith("_alternatives/")}
+    assert len(alt) == 86 and "_alternatives/Metal Slug 3 (NGH-2560).json" in alt, f"{len(alt)} clones"
+    assert {"Metal Slug 3.json", "NeoTRIS (free beta version).json", "Crossed Swords 2 (CD conversion).json"} <= names
     for _, data in files:
         i = json.loads(data)["instance"]
         assert [s["id"] for s in i["data_slots"]][:5] == [3, 4, 5, 6, 7] and i["magic"] == "APF_VER_1"
