@@ -42,7 +42,7 @@ jobs:
           - os: ubuntu-22.04                # the oldest glibc GitHub still offers, so the program runs on older systems
             zip: NeoMillieCD-Converter-linux-x64.zip
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 90                     # a signing request waits for approval for up to an hour
     defaults:
       run:
         shell: bash
@@ -65,14 +65,44 @@ jobs:
       - name: Build
         run: |
           python -m pip install pyinstaller==6.22.3
-          # A one-file program on Windows and Linux; on macOS the .app, which PyInstaller builds as a folder.
-          # NeoMillieCD's icon on the .exe and the .app; a Linux program file carries none
+          # tools/cd_convert_gui.spec: a one-file program on Windows and Linux, the .app on macOS, without the parts
+          # of Python and Tcl the converter never loads. NeoMillieCD's icon on the .exe and the .app; a Linux program
+          # file carries none
           case "$RUNNER_OS" in
-            Windows) mode=--onefile; python -B tools/make_logo.py icon.ico --cd; icon=--icon=icon.ico ;;
-            macOS) mode=--onedir; python -B tools/make_logo.py icon.icns --cd; icon=--icon=icon.icns ;;
-            Linux) mode=--onefile; icon= ;;
+            Windows) python -B tools/make_logo.py icon.ico --cd ;;
+            macOS) python -B tools/make_logo.py icon.icns --cd ;;
           esac
-          pyinstaller --noconfirm $mode --windowed $icon --name "NeoMillieCD Converter" --paths tools tools/cd_convert_gui.py
+          pyinstaller --noconfirm tools/cd_convert_gui.spec
+      # The Windows program is signed by SignPath Foundation once the repository variable SIGNPATH_ORGANIZATION_ID is set
+      # (README, Code signing policy). The request waits for the maintainer's approval on SignPath, then the signed .exe
+      # replaces the unsigned one in dist before the selftest and the zip.
+      - name: Upload the unsigned Windows program
+        id: unsigned
+        if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-windows
+          path: dist/NeoMillieCD Converter.exe
+      - name: Sign the Windows program
+        if: steps.unsigned.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'neomillie' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'converter-windows' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: dist
+      - name: Check the signature
+        if: steps.unsigned.outcome == 'success'
+        shell: pwsh
+        run: |
+          $s = Get-AuthenticodeSignature 'dist/NeoMillieCD Converter.exe'
+          $s | Format-List Status, SignerCertificate
+          if ($s.Status -ne 'Valid') { throw "not signed: $($s.Status)" }
       - name: Selftest of the built program
         run: |
           case "$RUNNER_OS" in

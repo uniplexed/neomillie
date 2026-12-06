@@ -316,9 +316,9 @@ Scarica lo zip per il tuo sistema e decomprimilo:
 | Linux x64 | `NeoMillieCD-Converter-linux-x64.zip` |
 
 Ogni programma è una build PyInstaller che contiene un proprio interprete Python, il toolkit Tcl/Tk che
-disegna la finestra e le librerie che usa Python, come OpenSSL, zlib, bzip2 e xz. Quello per Linux contiene anche le
+disegna la finestra e le librerie che usa Python, come zlib. Quello per Linux contiene anche le
 librerie X11, fontconfig e FreeType che servono alla finestra. Non serve installare nulla per usarlo, ed è per questo
-che ogni zip pesa tra 10 e 25 MB, contro i 56 KB degli script. ffmpeg e chdman non sono inclusi: vedi [ffmpeg e
+che ogni zip pesa tra 7 e 9 MB, contro i 56 KB degli script. ffmpeg e chdman non sono inclusi: vedi [ffmpeg e
 chdman](#ffmpeg-e-chdman). Le licenze di tutto ciò che contengono sono in `THIRD-PARTY-LICENSES.txt`, dentro ogni zip.
 
 I programmi non sono firmati. La prima volta Windows SmartScreen chiede conferma: scegli *More info*, poi *Run anyway*.

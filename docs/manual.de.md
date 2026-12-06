@@ -327,9 +327,9 @@ Lade die Zip-Datei für dein System herunter und entpacke sie:
 | Linux x64 | `NeoMillieCD-Converter-linux-x64.zip` |
 
 Jedes Programm ist ein PyInstaller-Build und bringt einen eigenen Python-Interpreter mit, das
-Tcl/Tk-Toolkit, das das Fenster zeichnet, und die Bibliotheken, die Python verwendet, etwa OpenSSL, zlib, bzip2 und xz.
+Tcl/Tk-Toolkit, das das Fenster zeichnet, und die Bibliotheken, die Python verwendet, etwa zlib.
 Das Linux-Programm enthält zusätzlich die Bibliotheken X11, fontconfig und FreeType, die das Fenster braucht. Du musst
-nichts installieren, deshalb ist jedes Zip 10 bis 25 MB groß, die Skripte dagegen nur 56 KB. ffmpeg und chdman sind
+nichts installieren, deshalb ist jedes Zip 7 bis 9 MB groß, die Skripte dagegen nur 56 KB. ffmpeg und chdman sind
 nicht enthalten, siehe [ffmpeg und chdman](#ffmpeg-und-chdman). Die Lizenzen von allem, was darin steckt, stehen in
 `THIRD-PARTY-LICENSES.txt` in jedem Zip.
 

@@ -183,6 +183,31 @@ card package:
 </details>
 
 <details>
+<summary><b>Code signing policy</b></summary>
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+Only the NeoMillieCD Converter's Windows program is signed. It is built from this repository by the
+[converter workflow](.github/workflows/converter.yml) on GitHub's own runners, from the source of the release it is
+attached to. The Python, Tcl/Tk and other libraries inside it are upstream projects' files and are not signed by
+NeoMillie. The cores run on the Analogue Pocket, not on Windows, and are not signed.
+
+Roles, all held by the one maintainer, [uniplexed](https://github.com/uniplexed):
+
+| Role | Who |
+|---|---|
+| Author, committer | [uniplexed](https://github.com/uniplexed) |
+| Reviewer of pull requests from anyone else, before they are merged | [uniplexed](https://github.com/uniplexed) |
+| Approver of each signing request | [uniplexed](https://github.com/uniplexed) |
+
+Privacy: this program will not transfer any information to other networked systems unless specifically requested by
+the user or the person installing or operating it. The converter reads and writes files on your computer and runs
+ffmpeg or chdman there when you have them installed. It has no network code.
+
+</details>
+
+<details>
 <summary><b>License and credits</b></summary>
 
 GPL-3.0-or-later (see [`LICENSE`](LICENSE)), except where a file's header says otherwise: the CD drive files ported from

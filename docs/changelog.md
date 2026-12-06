@@ -57,7 +57,7 @@ a time. A failed or cancelled disc leaves nothing behind, and a disc already con
 overwrite it.
 
 The window programs are PyInstaller builds that carry their own Python, Tcl/Tk and libraries, so you install nothing.
-That makes each zip 10 to 25 MB. The licences are in each zip, in `THIRD-PARTY-LICENSES.txt`.
+That makes each zip 7 to 9 MB. The licences are in each zip, in `THIRD-PARTY-LICENSES.txt`.
 
 ![The NeoMillieCD Converter converting a folder of discs](img/converter-step4-converting.png)
 
