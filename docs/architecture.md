@@ -3,7 +3,8 @@
 NeoMillie runs Neo Geo cartridge games on the Analogue Pocket as an AES console or an MVS arcade board, and NeoMillieCD
 runs Neo Geo CD discs. The console's chips are MiSTer's RTL, compiled from the `upstream/NeoGeo_MiSTer` submodule. This
 project adds the layer around them: how files reach the core, where each ROM and RAM lives on the Pocket's memory chips,
-and a CD drive rebuilt on top of the Pocket's file reads.
+and a CD drive rebuilt on top of the Pocket's file reads. This layer does in hardware what MiSTer's ARM processor does in
+software, because the Pocket has no ARM coprocessor.
 
 The user manual is in [manual.md](manual.md). The memory map, with addresses and timing, is in [memory.md](memory.md).
 
@@ -27,8 +28,9 @@ as does Reset Core, since a real one could not change them while running.
 
 ![The parts of the CD core and what passes between them](img/parts-cd.svg)
 
-The console is the same, without the cartridge. In its place the core models a CD drive, since the Pocket has no disc,
-only a `.bin` file on the SD card and a way to ask for a piece of it.
+The console is the same, without the cartridge. In its place the core models a CD drive. On MiSTer the drive's
+processor is software on the ARM, which the Pocket does not have, and the Pocket has no disc either, only a `.bin` file
+on the SD card and a way to ask for a piece of it.
 
 The disc mount reads the `.cue` and builds the table of tracks. The drive model answers the BIOS as the drive's own
 processor did: it seeks, plays, reports its position and delivers 75 sectors a second at single speed, 150 at double. The
