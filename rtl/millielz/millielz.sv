@@ -1,9 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+// SPDX-License-Identifier: MIT
 
 // MillieLZ, an LZMA coder and decoder for small FPGAs: raw LZMA1 with lc = lp = pb = 0 and a 4 KB dictionary, no end
 // mark, as Python's lzma and tools/millielz_model.py (its reference) read and write it. One job at a time, set by dec while reset is high and

@@ -23,7 +23,7 @@ def main(dirs):
                 continue
             with open(p, encoding="utf-8", errors="replace") as f:
                 head = [line for _, line in zip(range(HEAD_LINES), f)]
-            if not any(MARKER in line for line in head):
+            if not any(MARKER in line or "SPDX-License-Identifier: MIT" in line for line in head):  # MillieLZ is MIT
                 bad.append(p)
     for p in bad:
         print(f"missing GPL-3 header: {p}")

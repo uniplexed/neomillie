@@ -1,9 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+// SPDX-License-Identifier: MIT
 
 // Reads a MillieLZ stream from an APF data slot and gives the data it decodes to. Knows nothing of the Neo Geo: the top
 // gives the slot, the file offset, the stored size and the data size, and a memory of 2^RING_LW bytes, and gets bytes

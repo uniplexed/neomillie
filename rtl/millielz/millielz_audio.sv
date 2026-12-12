@@ -1,9 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+// SPDX-License-Identifier: MIT
 //
 // The audio decoder of a compressed disc (.mlcd) sector, run by cd_host.sv from bank slot 7. The format is
 // tools/disc_lz_measure.py's audio_encode, for a coded sector only (silence and raw sectors are the caller's): a stream

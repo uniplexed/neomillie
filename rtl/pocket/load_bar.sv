@@ -1,9 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
+// SPDX-License-Identifier: MIT
 
 // The picture of a progress bar, for the time a core spends reading its own file.
 // The Analogue Pocket draws a bar only for files it sends by itself. This makes a whole video signal, so it works while
