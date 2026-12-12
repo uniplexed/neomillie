@@ -311,7 +311,7 @@ def from_bin(folder: Path, name: str, pool: Optional[Executor] = None,
     text = cue_path.read_text(encoding="utf-8")
     write(bin_path, data_sectors(text, os.path.getsize(bin_path) // SECTOR), out, pool, progress, cancel)
     check(out, bin_path, pool)
-    cue_path.write_text(re.sub(r'FILE\s+"[^"]+"', lambda _: f'FILE "{name}.mlcd"', text, count=1), encoding="utf-8",
-                        newline="\n")
+    with open(cue_path, "w", encoding="utf-8", newline="\n") as cue:
+        cue.write(re.sub(r'FILE\s+"[^"]+"', lambda _: f'FILE "{name}.mlcd"', text, count=1))
     os.remove(bin_path)
     return os.path.getsize(out)
