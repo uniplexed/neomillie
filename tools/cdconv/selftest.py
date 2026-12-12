@@ -654,43 +654,11 @@ def case_cdi_rejects(d):
             assert word in str(e), e
 
 
-def case_gui_helpers(d):
-    import os
+def case_install_hints(d):
     from cdconv.disc import install_hint
     for tool in ("ffmpeg", "chdman"):
         for system in ("Windows", "Darwin", "Linux"):
             assert install_hint(tool, system), (tool, system)
-    try:
-        import tkinter  # noqa: F401
-    except ImportError:
-        print("selftest: no tkinter, the window's helpers not checked")
-        return
-    import cd_convert_gui as gui
-    p = Path("E:/")
-    assert gui.sd_dest(p, True) == Path("E:/Assets/ngcd/common") and gui.sd_dest(p, False) == p
-    keys = ("APPDATA", "XDG_CONFIG_HOME", "HOME", "USERPROFILE")
-    saved = {k: os.environ.get(k) for k in keys}
-    try:
-        for k in keys:
-            os.environ[k] = str(d)
-        tail = Path("NeoMillieCD/converter.json")
-        assert gui.config_path("Windows") == d / tail
-        assert gui.config_path("Darwin") == d / "Library/Application Support" / tail
-        assert gui.config_path("Linux") == d / tail
-        del os.environ["XDG_CONFIG_HOME"]
-        assert gui.config_path("Linux") == d / ".config" / tail
-        os.environ["XDG_CONFIG_HOME"] = str(d)
-        assert gui.load_config() == {}
-        gui.save_config({"dest": "E:/", "ffmpeg": "C:/ff/ffmpeg.exe"})
-        assert gui.load_config() == {"dest": "E:/", "ffmpeg": "C:/ff/ffmpeg.exe"}
-        gui.config_path().write_text("{not json")
-        assert gui.load_config() == {}
-    finally:
-        for k, v in saved.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
 
 
 def case_python38_write_text(d):
@@ -866,68 +834,6 @@ def case_cli_all_formats(d):
     check_all_formats(d / "out", d)
 
 
-def case_gui_all_formats(d):
-    # The window as a person uses it: add the folder, SD card layout on, Convert; again; then Cancel
-    import os
-    import time
-    try:
-        import tkinter as tk
-        import cd_convert_gui as gui
-    except ImportError:
-        print("selftest: no tkinter, the window not checked")
-        return
-    keys = ("APPDATA", "XDG_CONFIG_HOME", "HOME", "USERPROFILE")
-    saved = {k: os.environ.get(k) for k in keys}
-    for k in keys:
-        os.environ[k] = str(d / "home")        # the owner's converter.json stays as it is
-    try:
-        try:
-            app = gui.App()
-        except tk.TclError as e:
-            print(f"selftest: no display ({e}), the window not checked")
-            return
-        try:
-            def convert(cancel=False):
-                app.start()
-                if cancel:
-                    app.cancel.set()
-                t = time.time()
-                while app.worker is not None or not app.events.empty():
-                    app.update()
-                    time.sleep(0.01)
-                    assert time.time() - t < 120, "the window's conversion did not end"
-                app.update()
-                return [(app.tree.set(i, "name"), app.tree.set(i, "status")) for i in app.tree.get_children()]
-            app.dest.set(str(d / "sd"))
-            app.sd_layout.set(True)
-            app.add([all_formats(d)])
-            rows = convert()
-            assert len(rows) == len(FORMATS) + 3, rows
-            done = [n for n, s in rows if s == "done"]
-            assert sorted(done) == sorted(list(FORMATS) + ["Same"]), rows
-            assert ("Broken", "error: Broken.cue: missing.bin not found") in rows, rows
-            assert sum(s.startswith("error: same name as") for _, s in rows) == 1, rows
-            common = d / "sd/Assets/ngcd/common"
-            check_all_formats(common, d)
-            again = convert()
-            assert all(s2 == ("already there" if s == "done" else s) for (_, s), (_, s2) in zip(rows, again)), again
-            for p in common.iterdir():
-                shutil.rmtree(p)
-            rows = convert(cancel=True)
-            assert all(s in ("cancelled", "done") or s.startswith("error") for _, s in rows), rows
-            assert all(not p.name.startswith(".") for p in common.iterdir()), list(common.iterdir())
-            assert len(list(common.iterdir())) == sum(s == "done" for _, s in rows)
-            assert json.loads(gui.config_path().read_text())["dest"] == str(d / "sd")     # under d / "home" on each system
-        finally:
-            app.destroy()
-    finally:
-        for k, v in saved.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-
-
 def case_cue_file_paths(d):
     # FILE lines as other tools write them: a path of another PC, backslashes, a folder in another case, no quotes
     make_ref_cue(d)
@@ -988,17 +894,6 @@ def case_discjuggler_not_in_memory(d):
         Path.read_bytes = orig
 
 
-def case_sd_layout_once(d):
-    try:
-        import tkinter  # noqa: F401
-        import cd_convert_gui as gui
-    except ImportError:
-        print("selftest: no tkinter, the SD card layout not checked")
-        return
-    common = Path("E:/Assets/ngcd/common")
-    assert gui.sd_dest(common, True) == common and gui.sd_dest(Path("E:/assets/NGCD/Common"), True).parts[-1] == "Common"
-
-
 def case_cli(d):
     import contextlib
     import io
@@ -1024,6 +919,100 @@ def case_cli(d):
     assert code == 1 and text.startswith(str(d / "nothing.cue")), text
     code, text = cli(src, d / "file")
     assert code == 1 and text.startswith(str(src)), text
+
+
+def case_mlcd(d):
+    from cdconv import mlcd
+    import random
+    # The Rice parameter is the cheapest one, lowest first, also when the cost has two minima (small residuals
+    # with a few large ones, as in sector 43,722 of Metal Slug 2)
+    rng = random.Random(3)
+    two_minima = 0
+    for _ in range(300):
+        u = [rng.randrange(1 << rng.randrange(1, 4)) for _ in range(rng.randrange(1, 600))]
+        u += [rng.randrange(1 << rng.randrange(4, 17)) for _ in range(rng.randrange(0, 200))]
+        su = sorted(u)
+        costs = [mlcd.rice_cost(su, k) for k in range(16)]
+        assert mlcd.best_k(u) == (costs.index(min(costs)), min(costs)), u
+        two_minima += any(costs[k - 1] > costs[k] < costs[k + 1] for k in range(1, 15)
+                          if costs[k] > min(costs))
+    assert two_minima, "no case with two minima"
+    plain = conv(ref_image(d / "ref"), d / "plain", "x")[0]
+    want, cue = (plain / "x.bin").read_bytes(), (plain / "x.cue").read_text().splitlines()
+    r = cdconv.convert(d / "ref/ref.cue", d / "o", "x", mlcd=True)
+    assert sorted(p.name for p in r.out.iterdir()) == ["x.cue", "x.mlcd"], list(r.out.iterdir())
+    assert (r.out / "x.cue").read_text().splitlines() == ['FILE "x.mlcd" BINARY'] + cue[1:]
+    data = (r.out / "x.mlcd").read_bytes()
+    assert r.mlcd_bytes == len(data) and data[:4] == mlcd.MAGIC
+    n = len(want) // SECTOR
+    mlcd.check(r.out / "x.mlcd", plain / "x.bin")
+    # Audio before the data cannot be an .mlcd, and leaves nothing behind
+    (d / "ref/bad.cue").write_text('FILE "ref.bin" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
+                                   '  TRACK 02 MODE1/2352\n    INDEX 01 00:00:20\n')
+    assert raises(ConvertError, cdconv.convert, d / "ref/bad.cue", d / "o2", "x", mlcd=True)
+    assert not any((d / "o2").iterdir())
+    code, lines = run_cli(d / "ref/ref.cue", d / "o3", "--mlcd")
+    assert code == 0 and lines == [f"ref: {n} sectors, {len(data)} bytes in the .mlcd, "
+                                   f"{len(data) / len(want):.0%} of the BIN"], lines
+
+
+def case_mlcd_groups(d):
+    from cdconv import mlcd
+    import lzma
+    import random
+    rng = random.Random(7)
+
+    def sector(i, kind):
+        body = bytearray(SECTOR)
+        body[:12] = b"\0" + b"\xff" * 10 + b"\0"
+        body[15] = 2 if kind == "mode2" else 1
+        body[16:2064] = bytes(rng.randrange(256) for _ in range(2048)) if kind == "noise" else \
+            bytes((i + j // 7) & 0xFF for j in range(2048))
+        body[2064:] = bytes(rng.randrange(256) for _ in range(SECTOR - 2064))     # EDC/ECC: not kept
+        return bytes(body)
+
+    # 37 data sectors (a last group of 5) and 33 (a last group of 1), then audio. Group 1 of the first is noise, and
+    # one sector of its group 0 of the second is not Mode 1: both stored raw
+    for nd, noise, mode2 in ((37, range(16, 32), ()), (33, (), (3,))):
+        secs = [sector(i, "noise" if i in noise else "mode2" if i in mode2 else "") for i in range(nd)]
+        secs += [bytes(SECTOR), bytes(range(256)) * 9 + bytes(48)]
+        bin_path, out = d / f"{nd}.bin", d / f"{nd}.mlcd"
+        bin_path.write_bytes(b"".join(secs))
+        mlcd.write(bin_path, nd, out)
+        mlcd.check(out, bin_path)
+        data, n = out.read_bytes(), len(secs)
+        assert data[:4] == b"MLZ\0" == mlcd.MAGIC
+        assert [int.from_bytes(data[i:i + 4], "big") for i in (4, 12)] == [n, nd]
+        ix = int.from_bytes(data[8:12], "big")
+        assert ix % 2048 == 0 and data[16:2048] == bytes(2032)
+        assert data[-mlcd.TAIL:] == bytes(mlcd.TAIL) and len(data) == ix + 4 * 512 + mlcd.TAIL
+        ents = [int.from_bytes(data[ix + 4 * i:ix + 4 * i + 4], "big") for i in range(n)]
+        kinds, at = [], 2048
+        for g in range(-(-nd // 16)):
+            e = ents[g * 16]
+            kind, off = e >> 30, e & (1 << 30) - 1
+            assert off == at and all(ents[s] == e for s in range(g * 16, min(nd, g * 16 + 16))), g
+            group = secs[g * 16:min(nd, g * 16 + 16)] + [bytes(SECTOR)] * max(0, g * 16 + 16 - nd)
+            kinds.append(kind)
+            if kind == mlcd.Z_RAW:
+                assert data[off:off + 16 * SECTOR] == b"".join(group), g
+                at += 16 * SECTOR
+            else:
+                assert kind == mlcd.Z_LZMA, kind
+                dec = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=mlcd.FILTERS)
+                got = dec.decompress(data[off:], mlcd.GROUP_BYTES)
+                assert got == b"".join(x[12:2064] for x in group), g
+                # no stored length: the next group (or the first audio block) starts where this one ends
+                size = len(lzma.compress(got, format=lzma.FORMAT_RAW, filters=mlcd.FILTERS_PC))
+                assert size <= mlcd.LZMA_MAX
+                at += size
+        assert kinds == ([3, 1, 3] if noise else [1, 3, 3]), kinds
+        for lba, sec in enumerate(secs):
+            got = mlcd.read(data, lba)
+            if lba >= nd or ents[lba] >> 30 == mlcd.Z_RAW:
+                assert got == sec, lba
+            else:
+                assert got == bytes(12) + sec[12:2064] + bytes(SECTOR - 2064), lba
 
 
 def run():

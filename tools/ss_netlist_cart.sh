@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Generates the cartridge core's save state netlist into build/ss/v5 (tools/ss_gen.py). Run from the repository root; add --check to prove the netlist (hours).
 # Needs the upstream submodule, tools/oss-cad-suite and build/ss/T80pa_vqm.v
+# (docs/2026-11-17-save-states-assessment.md, section 12).
 set -e
 mkdir -p build/ss/v5
 export PATH="$PWD/tools/oss-cad-suite/bin:$PWD/tools/oss-cad-suite/lib:$PATH"

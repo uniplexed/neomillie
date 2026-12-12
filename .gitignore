@@ -1,3 +1,12 @@
+# Reference-only upstream clones (not submodules, not part of this repository)
+upstream/Analogue_Pocket_Neogeo
+upstream/Analogue_Pocket_Neogeo_Overdrive
+upstream/openfpga-megacd
+upstream/openfpga-PlayStation
+upstream/psx_release_src
+upstream/Saturn_MiSTer
+upstream/Analogizer
+upstream/Analogizer_Neogeo
 # Quartus build products
 synth/**/db/
 synth/**/incremental_db/
@@ -7,10 +16,12 @@ synth/**/*.qws
 synth/**/*.rpt
 synth/**/*.summary
 synth/**/c5_pin_model_dump.txt
+synth/t80vqm/*.vqm
 # Local tooling and build products
 tools/oss-cad-suite/
 build/
 dist/
+graphify-out/
 
 # Simulation build products
 sim/**/obj_dir/

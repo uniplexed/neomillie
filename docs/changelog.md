@@ -1,6 +1,26 @@
 # Changelog
 
-The 0.6.1 changes are in the [README](../README.md#what-is-new-in-061).
+The 0.6.2 changes are in the [README](../README.md#what-is-new-in-062).
+
+## What is new in 0.6.1
+
+### In both cores
+
+| New | What it does |
+|---|---|
+| Save states | The Pocket's own Save State and Load State work in both cores. The CD core's state is about 7 MB and takes about 30 seconds |
+| CPU Overclock | The 68K Clock item has this name now. It takes the place of the Neo Geo Overdrive core's CPU overclock |
+| Region | Restarts the core when it changes, in both cores |
+| BIOS from the menu | A BIOS picked in Core Settings stays picked; the cartridge core takes `sp-s2.sp1` and `neo-epo.sp1`, the CD core `top-sp1.bin` and `neocd.bin` |
+| Sound chip | jotego's reset timing for the YM2610 (jt12 `aad286d`) |
+
+### In the CD core
+
+| New | What it does |
+|---|---|
+| Fast Loading (beta) | CD Turbo 4x is on by default and has this name now. Turn it off to load as the original console does |
+| Lid Open | The console's lid, for changing discs with a game running |
+| Disc first | The Disc entry is first in Core Settings, and a save state takes the game's name |
 
 ## What is new in 0.6.0
 

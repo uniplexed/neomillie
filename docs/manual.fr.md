@@ -81,9 +81,9 @@ de la Pocket, allez dans Core Settings et choisissez le `.cue` du disque sur l'e
 lance. Pour changer de disque, choisissez un autre `.cue` de la même façon. Pour un jeu qui demande un autre disque,
 utilisez Lid Open dans le menu.
 
-> **Chargez le `.cue` d'un disque fait avec le NeoMillieCD Converter.** L'entrée Disc n'affiche que les fichiers `.cue`, et
+> **Chargez le `.cue` d'un disque fait avec le NeoMillie Converter.** L'entrée Disc n'affiche que les fichiers `.cue`, et
 > c'est le `.cue` qui fait jouer correctement la musique dans tous les jeux. Si votre disque n'est pas encore un `.cue`
-> avec un seul `.bin`, convertissez-le d'abord avec le NeoMillieCD Converter.
+> avec un seul `.bin`, convertissez-le d'abord avec le NeoMillie Converter.
 
 Pour quitter l'un ou l'autre core, ouvrez le menu de la Pocket et choisissez Quit. La Pocket écrit alors vos sauvegardes
 sur la carte SD, donc utilisez Quit plutôt que d'éteindre la Pocket en pleine partie.
@@ -96,8 +96,8 @@ sur la carte SD, donc utilisez Quit plutôt que d'éteindre la Pocket en pleine 
 | A, B, X, Y | A, B, C, D |
 | Start | Start |
 | Select | Select sur la console de salon, et une pièce en mode arcade |
-| L | A et B ensemble, ou A, B et C ensemble |
-| R | C et D ensemble, ou A, B et C ensemble |
+| L | A et B ensemble, A, B et C ensemble, ou turbo |
+| R | C et D ensemble, A, B et C ensemble, ou turbo |
 
 Le rôle de L et R se règle dans [L/R Buttons](#lr-buttons). Une seconde manette, branchée au Dock, est le joueur 2.
 
@@ -144,7 +144,8 @@ reprennent leur valeur par défaut à chaque ouverture du core.
    l'overclocking du processeur du core Neo Geo Overdrive : 24 MHz est la vitesse de processeur de son réglage, 16 MHz
    un palier intermédiaire, et ici la valeur par défaut est le 12 MHz d'origine. Overdrive laisse en plus le processeur
    écrire directement dans la mémoire vidéo. Ce core garde la puce vidéo de la console entre les deux et fait attendre
-   le processeur accéléré.
+   le processeur accéléré. Certains jeux supportent mal un processeur plus rapide : Pulstar perd tout son son au-dessus
+   de 12 MHz, jouez-y donc à 12 MHz.
 
 ### Vidéo
 
@@ -188,6 +189,16 @@ Mute et ADPCM-A Channel servent à écouter comment un jeu construit son son. Po
 | A+B / C+D, par défaut | A et B | C et D |
 | ABC / C+D | A, B et C | C et D |
 | A+B / ABC | A et B | A, B et C |
+| Turbo / C+D | turbo | C et D |
+| A+B / Turbo | A et B | turbo |
+
+Turbo / C+D et A+B / Turbo font d'une gâchette une touche turbo. Tant que vous la maintenez, chacun des boutons A, B, C
+et D que vous maintenez aussi est appuyé et relâché en boucle, à la vitesse réglée par Turbo Rate. Dès que vous lâchez
+la touche turbo, ils redeviennent des boutons normaux : maintenir A seul charge toujours un tir. La touche turbo seule
+n'appuie sur rien.
+
+16. Turbo Rate. La vitesse du turbo : 10, 15 ou 30 appuis par seconde. 15 est la valeur par défaut. Un jeu qui ne lit pas
+    les boutons à chaque image peut manquer des appuis à 30 ; choisissez alors une vitesse plus lente.
 
 ## Le menu du core CD
 
@@ -216,15 +227,16 @@ reste en place. La Pocket mémorise tout sauf Lid Open, Mute et ADPCM-A Channel.
    (original) pour la vitesse du processeur de la console. Le changer redémarre le jeu.
 
 5. CPU Overclock. Comme dans le core cartouche. Sur un disque, il raccourcit aussi un peu les chargements, car le processeur
-   fait lui-même une partie de chaque chargement.
+   fait lui-même une partie de chaque chargement. Certains jeux le supportent mal : Pulstar perd ses effets sonores
+   au-dessus de 12 MHz, jouez-y donc à 12 MHz.
 
 6. Lid Open. Le capot de la console, pour changer de disque pendant une partie. Activez-le, choisissez le `.cue` de
    l'autre disque dans l'entrée Disc de Core Settings, puis désactivez-le. La console voit le capot s'ouvrir et se
    fermer, comme une vraie Neo Geo CD, et le lecteur lit le nouveau disque ; la suite dépend du BIOS et du jeu. Il est
    désactivé à chaque ouverture du core.
 
-Les éléments 7 à 15 sont PAL Output, 320/304 H Video Output, Video Scaler output, Screen X Position, Screen Y Position,
-Stereo Mix, Mute, ADPCM-A Channel et L/R Buttons, tels que décrits plus haut. Sur un disque, deux choses diffèrent : Stereo
+Les éléments 7 à 16 sont PAL Output, 320/304 H Video Output, Video Scaler output, Screen X Position, Screen Y Position,
+Stereo Mix, Mute, ADPCM-A Channel, L/R Buttons et Turbo Rate, tels que décrits plus haut. Sur un disque, deux choses diffèrent : Stereo
 Mix mélange aussi la musique du disque, et Mute ne coupe pas cette musique. De plus, la source B de Mute ne fait rien, car
 la Neo Geo CD n'a pas d'échantillons longs.
 
@@ -291,19 +303,69 @@ désormais. Pour afficher de nouveau tous les jeux :
 
     python uniplexed-NeoMillie-games.py --all
 
-### Sets MAME et .neo
+### Sets MAME
 
-Le core ne lit ni les zips MAME ni les fichiers `.neo`, et aucun convertisseur n'existe pour eux. La Pocket ne sait pas
-ouvrir un zip, et un set MAME répartit le jeu en de nombreux fichiers de puces dont les noms et l'ordre changent d'un jeu
-à l'autre. De plus, beaucoup de jeux tardifs (à partir de The King of Fighters '99, Garou, Metal Slug 3 à 5 et d'autres)
-sont chiffrés dans les sets MAME, et le core ne les déchiffre pas. Les sets Darksoft sont déjà déchiffrés.
+Le core ne lit pas les zips MAME, et le convertisseur ne les convertit pas. La Pocket ne sait pas ouvrir un zip, et un set
+MAME répartit le jeu en de nombreux fichiers de puces dont les noms et l'ordre changent d'un jeu à l'autre. De plus,
+beaucoup de jeux tardifs (à partir de The King of Fighters '99, Garou, Metal Slug 3 à 5 et d'autres) sont chiffrés dans
+les sets MAME, et ni le core ni le convertisseur ne les déchiffrent. Les sets Darksoft sont déjà déchiffrés.
+
+### Un fichier par jeu : `.mlz` et `.neo`
+
+Un jeu peut tenir dans un seul fichier au lieu d'un dossier de fichiers de puces. Il en existe deux sortes :
+
+- `.neo` : le jeu entier dans un fichier non compressé, avec la structure qu'utilise MiSTer.
+- `.mlz` : le même jeu compressé avec [MillieLZ](https://github.com/uniplexed/millielz). Il est plus petit, et le core le
+  décompresse pendant le chargement.
+
+Aucun des deux ne demande de fichier JSON. Les jeux dans des dossiers Darksoft continuent de fonctionner tels quels. La
+Pocket charge le fichier avec sa barre de chargement, puis le core dessine la sienne pendant qu'il décompresse le jeu.
+
+Vous pouvez choisir un autre jeu dans le menu du core, sauf pour passer d'un jeu `.mlz` ou `.neo` à un autre : l'image
+reste figée. Choisissez d'abord Quit, puis le nouveau jeu.
+
+L'onglet Cartridges du NeoMillie Converter les crée. Il accepte les dossiers Darksoft, les sets Darksoft en `.zip`, et les
+fichiers `.neo` et `.mlz`. *Add folder…* trouve aussi les jeux situés plus bas dans le dossier : un dossier avec `prom` et
+`crom0` est un jeu, et la recherche ne continue pas à l'intérieur. L'onglet a les mêmes boutons et options que l'onglet
+Discs, et un choix de plus, le format :
+
+- *Compressed (.mlz)*, par défaut ;
+- *One file (.neo)* ;
+- *Darksoft folder*, pour reconvertir un `.neo` ou un `.mlz` en fichiers de puces.
+
+Avec *SD card layout* activé, choisissez la racine de la carte SD. Un `.mlz` ou un `.neo` va dans
+`Assets/ng/uniplexed.NeoMillie/`, et un dossier Darksoft dans `Assets/ng/common/<set>/`.
+
+Le nom d'un fichier est le titre de la liste des jeux quand le jeu y figure, par exemple
+`Metal Slug - Super Vehicle-001`, et le nom du dossier ou du fichier sinon. Les caractères que FAT et exFAT refusent
+deviennent des espaces. Si deux noms sont alors identiques, le nom du set est ajouté entre crochets. Double-cliquez sur un
+nom pour le changer.
+
+Certains jeux, comme Metal Slug 5, ont besoin de réglages particuliers pour tourner. Le convertisseur les met dans le
+fichier. Il reconnaît un jeu à son nom dans la liste et, si le fichier s'appelle autrement, au numéro de catalogue
+contenu dans la ROM. Quand une ligne indique *done, not in the game list*, le jeu a été converti mais n'a reçu aucun
+réglage : il ne tourne donc que s'il n'en a pas besoin.
+
+Chaque fichier est écrit sous un nom temporaire, relu et comparé à la source, et renommé seulement ensuite. Une erreur ou
+*Cancel* ne laisse aucun fichier. Un jeu déjà présent dans la destination est ignoré, sauf si *Overwrite* est activé. Vos
+fichiers sont seulement lus. Le convertisseur garde un jeu à la fois en mémoire, jusqu'à environ 100 Mo, et compresse ses
+parties en parallèle.
+
+Le script fait la même chose :
+
+    python cart_convert.py SOURCE... DEST [--format mlz|neo|darksoft] [--overwrite]
+
+Les sets MAME et les `.neo` chiffrés ne sont pas lus. Pour un dossier Darksoft, le format est `darksoft` et DEST est le
+dossier qui contient les jeux, `Assets/ng/common` sur la carte.
 
 ## Images de disque
 
-Le core lit un disque sous la forme d'un `.cue` qui nomme un `.bin`, avec des pistes de type `MODE1/2352` et `AUDIO`.
+Le core lit un disque sous la forme d'un `.cue` qui nomme un `.bin` ou un `.mlcd`, avec des pistes de type `MODE1/2352`
+et `AUDIO`.
 
-Tout autre format doit d'abord passer par le NeoMillieCD Converter, joint à chaque
-[release](https://github.com/uniplexed/neomillie/releases). Il lit :
+Tout autre format doit d'abord passer par l'onglet Discs du NeoMillie Converter, joint à chaque
+[release](https://github.com/uniplexed/neomillie/releases). L'onglet Cartridges, pour les jeux, est décrit dans
+[Un fichier par jeu](#un-fichier-par-jeu--mlz-et-neo). Le convertisseur lit :
 
 - un `.cue` avec des fichiers BIN, ISO ou WAV, un par piste ou partagés, de l'audio big-endian (`MOTOROLA`), ou de
   l'audio MP3, OGG, FLAC, APE ou Opus ;
@@ -316,15 +378,25 @@ disque sous un nom temporaire et ne le renomme qu'une fois complet : un disque e
 derrière lui. Il ignore un disque déjà présent dans la destination, sauf si vous demandez de l'écraser. Il refuse les
 pistes `MODE2` et les disques à plusieurs sessions, que les jeux Neo Geo CD n'utilisent pas.
 
+Avec *Compressed* dans la fenêtre, ou `--mlcd` pour le script, un disque devient un seul `.mlcd` à la place du BIN. Les
+trois disques que nous avons mesurés sont passés à une taille comprise entre la moitié et les deux tiers. Rien de ce
+que le jeu lit n'est perdu, ni la musique. Fast Loading
+fonctionne comme avec un BIN. Le convertisseur écrit d'abord le BIN, le compresse, compare le `.mlcd` avec lui secteur par
+secteur puis le supprime : la destination doit avoir de la place pour les deux pendant la conversion d'un disque. Seul le
+core NeoMillieCD lit les `.mlcd` : gardez le BIN pour les autres cores et les émulateurs.
+
+La compression est [MillieLZ](https://github.com/uniplexed/millielz), que nous avons créé pour les cores FPGA sur la Pocket.
+D'autres cores peuvent aussi l'utiliser.
+
 ### La fenêtre
 
 Téléchargez le fichier zip pour votre système et décompressez-le :
 
 | Système | Fichier |
 |---|---|
-| Windows x64 | `NeoMillieCD-Converter-windows-x64.zip` |
-| macOS sur Apple Silicon | `NeoMillieCD-Converter-macos-arm64.zip` |
-| Linux x64 | `NeoMillieCD-Converter-linux-x64.zip` |
+| Windows x64 | `NeoMillie-Converter-windows-x64.zip` |
+| macOS sur Apple Silicon | `NeoMillie-Converter-macos-arm64.zip` |
+| Linux x64 | `NeoMillie-Converter-linux-x64.zip` |
 
 Chaque programme est construit avec PyInstaller et embarque son propre interpréteur Python, la boîte à
 outils Tcl/Tk qui dessine la fenêtre et les bibliothèques dont Python se sert, comme zlib. Celui
@@ -340,7 +412,8 @@ utilisez le script ci-dessous avec Python.
 
 #### Pas à pas
 
-1. Ouvrez le programme. La fenêtre est vide au départ.
+1. Ouvrez le programme et choisissez l'onglet *Discs*. La fenêtre est vide au départ. L'onglet *Cartridges* a les mêmes
+   boutons et options pour les jeux.
 
    ![La fenêtre du convertisseur, vide](img/converter-step1-empty.png)
 
@@ -351,6 +424,7 @@ utilisez le script ci-dessous avec Python.
 3. Choisissez où vont les disques avec *Browse…*. Avec *SD card layout* activé, choisissez la racine de la carte SD, et
    chaque disque va dans `Assets/ngcd/common/`, où le core le cherche. Sans cette option, les disques vont dans le
    dossier que vous choisissez. Le convertisseur ignore un disque déjà présent, sauf si *Overwrite* est activé.
+   *Compressed (.mlcd, NeoMillieCD core only)* écrit un `.mlcd` à la place du BIN, comme décrit plus haut.
 
    ![Quatre disques ajoutés, la carte SD comme destination, un CHD qui a besoin de chdman](img/converter-step2-added.png)
 
@@ -367,20 +441,21 @@ utilisez le script ci-dessous avec Python.
    ![Deux disques terminés, le troisième en cours de conversion](img/converter-step4-converting.png)
 
 6. Quand toutes les lignes indiquent *done*, les disques sont prêts : un dossier par disque, chacun avec un `.cue` et un
-   `.bin`. Mettez la carte SD dans la Pocket et, dans Core Settings du core CD, choisissez le `.cue` du disque sur
+   `.bin` ou un `.mlcd`. Mettez la carte SD dans la Pocket et, dans Core Settings du core CD, choisissez le `.cue` du disque sur
    l'entrée Disc. Un disque en échec indique pourquoi dans sa ligne ; les autres sont convertis quand même.
 
    ![Tous les disques terminés](img/converter-step5-done.png)
 
-La fenêtre mémorise la destination, l'état de *SD card layout* et l'emplacement de ffmpeg et de `chdman`.
+La fenêtre mémorise la destination, l'état de *SD card layout* et de *Compressed* et l'emplacement de ffmpeg et de `chdman`.
 
 ### Le script
 
-`NeoMillieCD-Converter-python.zip` contient le même convertisseur sous forme de scripts Python, pour tout système avec
+`NeoMillie-Converter-python.zip` contient le même convertisseur sous forme de scripts Python, pour tout système avec
 Python 3.8 ou plus récent :
 
-    python cd_convert.py SOURCE... DEST [--name NAME] [--overwrite]
-    python cd_convert_gui.py
+    python cd_convert.py SOURCE... DEST [--name NAME] [--overwrite] [--mlcd]
+    python cart_convert.py SOURCE... DEST [--format mlz|neo|darksoft] [--overwrite]
+    python converter_gui.py
 
 SOURCE est une image de disque ou un dossier. Pour l'organisation du core, DEST est `<SD card>/Assets/ngcd/common`. Le nom
 de chaque disque est celui de l'image jusqu'à sa première parenthèse ou son premier crochet, donc
@@ -435,9 +510,9 @@ Les deux cores gèrent les save states propres à la Pocket. Choisissez Save Sta
 le jeu exactement là où il en est, et Load State pour y revenir. L'état porte le nom du jeu ; sur le core CD, celui du
 disque choisi dans l'entrée Disc.
 
-Pendant qu'un état est enregistré ou chargé, le jeu s'arrête. L'état du core CD fait environ 7 Mo, donc chaque
-opération prend environ 30 secondes, et la musique du disque se tait puis revient. L'état du core cartouche est bien
-plus petit.
+Pendant qu'un état est enregistré ou chargé, le jeu s'arrête. L'état du core CD fait de 3 à 3,6 Mo dans les jeux que
+nous avons essayés, et l'enregistrer ou le charger prend un moment ; la musique du disque se tait puis revient. L'état du
+core cartouche est bien plus petit. Les états créés avec la 0.6.1 ne se chargent pas dans la 0.6.2.
 
 Un état contient la console, pas les fichiers de la carte SD : chargez-le avec le même jeu et, sur le core CD, le même
 disque. Il ne remplace pas la sauvegarde propre du jeu, écrite comme décrit plus haut.
@@ -462,6 +537,7 @@ s'applique ; le jeu n'a pas planté.
 | Le BIOS CD indique qu'il n'y a pas de disque | Le `.cue` nomme exactement un `.bin`, dans le même dossier et avec la même orthographe. Ses pistes sont `MODE1/2352` ou `AUDIO`. Un CUE avec des fichiers `WAVE`, plusieurs lignes `FILE` ou `MODE1/2048` demande le [convertisseur](#images-de-disque) |
 | Un disque ne charge plus ou se comporte mal avec Fast Loading activé | Désactivez Fast Loading et réessayez |
 | Un jeu sur cartouche s'arrête sur une erreur de slot sans fichier | Son dossier dans `Assets/ng/common/` porte le nom qu'attend la liste, et contient tous les fichiers cités dans [Jeux sur cartouche](#jeux-sur-cartouche) |
+| L'image reste figée après le choix d'un autre jeu | Pour passer d'un jeu `.mlz` ou `.neo` à un autre, choisissez d'abord Quit |
 | Une sauvegarde a disparu | Vous avez quitté le core sans passer par Quit. Voir [Sauvegardes](#sauvegardes) |
 | Region n'a aucun effet sur une cartouche | Il faut l'UniBIOS |
 | L'image est coupée à gauche ou à droite | Activez 320/304 H Video Output, ou déplacez-la avec Screen X Position |

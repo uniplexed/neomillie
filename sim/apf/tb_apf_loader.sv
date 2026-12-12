@@ -33,6 +33,15 @@ module tb_apf_loader;
     end
     always #(PERIOD_74 / 2) clk74 = ~clk74;
 
+    // The console's vblank, short frames: high 20 of every 400 CLK_96M clocks
+    localparam int FRAME = 400;
+    logic vblank = 0;
+    int   vb_cnt = 0;
+    always @(posedge clk48) begin
+        vb_cnt <= vb_cnt == FRAME / 2 - 1 ? 0 : vb_cnt + 1;
+        vblank <= vb_cnt < 10;
+    end
+
     // ---- Bridge and host commands ----
     wire [31:0] bridge_addr, bridge_wr_data, bridge_rd_data, dut_rd_data, cd_rd_data;
     wire        bridge_wr, bridge_rd;
@@ -107,7 +116,7 @@ module tb_apf_loader;
         .dataslot_update(dsu), .dataslot_update_id(dsu_id), .dataslot_update_size(dsu_size),
         .rtc_valid(rtc_valid), .rtc_date_bcd(rtc_date), .rtc_time_bcd(rtc_time),
         .datatable_addr(dt_addr), .datatable_wren(dt_wren), .datatable_data(dt_data), .datatable_q(dt_q),
-        .cont1_key(key1), .cont2_key(key2),
+        .cont1_key(key1), .cont2_key(key2), .vblank(vblank),
         .ioctl_download(ioctl_download), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr),
         .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout),
         .joystick_0(joy0), .joystick_1(joy1),
@@ -146,7 +155,7 @@ module tb_apf_loader;
         .dataslot_update(dsu), .dataslot_update_id(dsu_id), .dataslot_update_size(dsu_size),
         .rtc_valid(rtc_valid), .rtc_date_bcd(rtc_date), .rtc_time_bcd(rtc_time),
         .datatable_addr(dtc_addr), .datatable_wren(dtc_wren), .datatable_data(dtc_data), .datatable_q(dtc_q),
-        .cont1_key(key1), .cont2_key(key2),
+        .cont1_key(key1), .cont2_key(key2), .vblank(vblank),
         .status(cd_status), .cfg(cd_cfg), .mvs(cd_mvs),
         .bk_ack(1'b0), .sram_buff_dout(16'd0), .card_buff_dout(16'd0),
         .disc_size(cd_disc_size), .disc_bin_size(cd_disc_bin_size), .cd_mount_req(cd_mount),
@@ -852,6 +861,116 @@ module tb_apf_loader;
         key1 = 0; key2 = 0;
     endtask
 
+    // Mid-frame, after the next vblank rise
+    task automatic next_frame();
+        @(posedge vblank);
+        repeat (FRAME / 4) @(posedge clk96);
+    endtask
+
+    // pat: the bit now (6 clocks after the keys changed), then one character per frame
+    task automatic expect_turbo(input string what, input int pad, input int bitn, input string pat);
+        logic b;
+        for (int i = 0; i < pat.len(); i++) begin
+            if (i > 0) next_frame();
+            b = pad == 0 ? joy0[bitn] : joy1[bitn];
+            if (b !== (pat[i] == "1")) fail($sformatf("%s: frame %0d of %s gave %b", what, i, pat, b));
+        end
+    endtask
+
+    task automatic press(input logic [31:0] k1, input logic [31:0] k2);
+        key1 = k1; key2 = k2;
+        repeat (6) @(posedge clk96);
+    endtask
+
+    // L/R Buttons 3: L turbo, R C+D; 4: L A+B, R turbo. Turbo Rate 0 = 10/s (3 frames on, 3 off), 1 = 15/s (2), 2 = 30/s (1).
+    // A press gives the partial frame plus N whole frames before the first release.
+    // Keys: L1 bit 8, R1 bit 9, A bit 4, B 5, C 6, D 7
+    task automatic test_turbo();
+        begin_test("test_turbo");
+        expect_setting(REG_TURBO_RATE, 1);     // 15/s from power on, whether the Pocket writes the default or not
+        setting(REG_TURBO_RATE, 2);
+        expect_setting(REG_TURBO_RATE, 2);
+        setting(REG_LR_BUTTONS, 3);
+        expect_setting(REG_LR_BUTTONS, 3);
+        next_frame();
+        press(32'h100, 0);
+        check16("turbo key alone presses nothing", joy0, 16'h0);
+        next_frame();
+        press(32'h110, 0);
+        expect_turbo("30/s on A", 0, 4, "110101");
+        next_frame();
+        press(32'h310, 0);                      // R's C+D stays steady while A pulses
+        for (int i = 0; i < 4; i++) begin
+            if (joy0[13] !== 1) fail("C+D pulsed with the turbo key held");
+            next_frame();
+        end
+        press(32'h010, 0);                      // L released: A is plain
+        expect_turbo("A plain", 0, 4, "11111");
+
+        setting(REG_TURBO_RATE, 0);
+        next_frame(); press(0, 0);
+        next_frame(); press(32'h110, 0);
+        expect_turbo("10/s on A", 0, 4, "11110001");
+        setting(REG_TURBO_RATE, 1);
+        next_frame(); press(0, 0);
+        next_frame(); press(32'h140, 0);
+        expect_turbo("15/s on C", 0, 6, "111001");
+
+        // A new button while the turbo key is held restarts the pulse: B lands at once in an off frame of A
+        next_frame(); press(0, 0);
+        next_frame(); press(32'h110, 0);
+        expect_turbo("A before the switch", 0, 4, "1110");
+        press(32'h120, 0);
+        expect_turbo("B restarts the pulse", 0, 5, "1110");
+
+        // Each pad has its own pulse: pad 1 tapping A every frame does not move pad 2's rhythm
+        next_frame(); press(0, 0);
+        next_frame(); press(0, 32'h110);
+        if (joy1[4] !== 1) fail("pad 2 first press");
+        for (int i = 0; i < 6; i++) begin
+            next_frame();
+            press(i % 2 ? 32'h110 : 0, 32'h110);
+            if (joy1[4] !== (i % 4 < 2)) fail($sformatf("pad 2 frame %0d gave %b", i + 1, joy1[4]));
+        end
+
+        setting(REG_LR_BUTTONS, 4);
+        expect_setting(REG_LR_BUTTONS, 4);
+        next_frame(); press(32'h100, 32'h200);
+        check16("L is A+B with option 4", joy0, 16'h1000);
+        check16("R alone presses nothing with option 4", joy1, 16'h0);
+        next_frame(); press(0, 32'h280);
+        expect_turbo("R turbo on D", 1, 7, "111001");
+
+        // The pulse must not move in the vblank, where games read the pads: it moves when vblank ends
+        setting(REG_TURBO_RATE, 2);
+        setting(REG_LR_BUTTONS, 3);
+        next_frame(); press(0, 0);
+        next_frame(); press(32'h110, 32'h110);
+        for (int i = 0; i < 4; i++) begin
+            logic was;
+            was = joy0[4];
+            @(posedge vblank);
+            repeat (14) @(posedge clk96);           // inside the vblank, 20 clocks long
+            if (joy0[4] !== was) fail($sformatf("turbo pulse moved inside vblank %0d", i));
+            next_frame();
+        end
+
+        // Options 0-2: A-D held with both shoulder keys never pulse, on either pad, at any phase
+        setting(REG_TURBO_RATE, 0);
+        for (int m = 0; m < 3; m++) begin
+            setting(REG_LR_BUTTONS, m);
+            next_frame(); press(32'h3F0, 32'h3F0);
+            for (int i = 0; i < 8; i++) begin
+                next_frame();
+                if (joy0[7:4] !== 4'hF || joy1[7:4] !== 4'hF) fail($sformatf("option %0d frame %0d: A-D %h %h", m, i, joy0[7:4], joy1[7:4]));
+            end
+        end
+
+        press(0, 0);
+        setting(REG_LR_BUTTONS, 0);
+        setting(REG_TURBO_RATE, 1);
+    endtask
+
     task automatic test_save_roundtrip();
         logic [31:0] got, last, file[$];
         begin_test("test_save_roundtrip");
@@ -1304,6 +1423,7 @@ module tb_apf_loader;
         test_settings_read_modify_write();
         test_cfg_alias_overdrive();
         test_joystick_mapping();
+        test_turbo();
         test_datatable_size_loop();
         test_rtc_repack();
         test_start_without_game();

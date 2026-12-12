@@ -390,7 +390,7 @@
                 "persist": true,
                 "address": "0xF0000118",
                 "defaultval": 0,
-                "mask": "0xFFFFFFFC",
+                "mask": "0xFFFFFFF8",
                 "options": [
                     {
                         "value": 0,
@@ -403,6 +403,38 @@
                     {
                         "value": 2,
                         "name": "A+B / ABC"
+                    },
+                    {
+                        "value": 3,
+                        "name": "Turbo / C+D"
+                    },
+                    {
+                        "value": 4,
+                        "name": "A+B / Turbo"
+                    }
+                ]
+            },
+            {
+                "name": "Turbo Rate",
+                "id": 19,
+                "type": "list",
+                "enabled": true,
+                "persist": true,
+                "address": "0xF0000114",
+                "defaultval": 1,
+                "mask": "0xFFFFFFFC",
+                "options": [
+                    {
+                        "value": 0,
+                        "name": "10/s"
+                    },
+                    {
+                        "value": 1,
+                        "name": "15/s"
+                    },
+                    {
+                        "value": 2,
+                        "name": "30/s"
                     }
                 ]
             }

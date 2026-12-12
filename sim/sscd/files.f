@@ -25,7 +25,11 @@ build/ss/vcd/neogeo_pocket_ss.v
 rtl/ss/ss_core.sv
 rtl/ss/ss_engine.sv
 rtl/ss/ss_dpram.sv
+rtl/millielz/millielz.sv
+rtl/cd/cd_mlz.sv
+rtl/cd/cd_ss_mlz.sv
 rtl/cd/cdd_drive.sv
+rtl/millielz/millielz_audio.sv
 rtl/cd/cd_host.sv
 rtl/cd/cd_mount.sv
 rtl/cd/cd_ring_wr.sv

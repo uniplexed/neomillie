@@ -21,6 +21,10 @@ upstream/core-template/src/fpga/core/core_bridge_cmd.v
 rtl/top/core_top.v
 rtl/top/neogeo_pocket.sv
 rtl/pocket/apf_loader.sv
+rtl/pocket/cart_file.sv
+rtl/pocket/load_bar.sv
+rtl/millielz/millielz.sv
+rtl/millielz/millielz_apf.sv
 rtl/pocket/video_out.sv
 rtl/pocket/audio_i2s.sv
 rtl/pocket/pocket_mem_mux.sv

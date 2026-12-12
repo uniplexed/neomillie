@@ -47,6 +47,11 @@ by a reset: 2K words of M1, tagged by `m1_addr[18:12]`, and 1K words of fix, tag
 A write to S or M1 by the loader marks the copy dirty. It runs when the loader has finished, restarts if another write arrives, and
 holds the core in reset through `ROM_COPY_BUSY`. The whole SRAM takes 131,072 words at about 34 clocks each, about 46 ms.
 
+The CD core clears its RAMs once per core load, starting with the loader's first word: the 2 MB of program RAM on CRAM0
+(the 68K work RAM at 0x100000 to 0x11FFFF gets `0xAA`, as on MiSTer, the rest 0), the 1 MB of PCM RAM on CRAM1 and the
+4 MB of sprite RAM on SDRAM, all to 0. The fix RAM keeps whatever it held. `FILL_BUSY` holds the console in reset until
+all three are done. Memory left over from an earlier game made save states larger and compress worse.
+
 MVS backup RAM is in CRAM0 at 0xD20000. A 68K read waits like a ROM read. A write is posted in one entry and needs no wait: the next
 one is at least 32 clocks later, and the entry leaves as soon as CRAM0 takes it. The bridge reaches it through `bk_req`, `bk_ack`.
 

@@ -20,7 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GROUPS = {      # an item not named here is a system setting
     "Video": ("PAL Output", "320/304 H Video Output", "Video Scaler output", "Screen X Position", "Screen Y Position"),
     "Audio": ("Stereo Mix", "Mute", "ADPCM-A Channel"),
-    "Controls": ("L/R Buttons",),
+    "Controls": ("L/R Buttons", "Turbo Rate"),
 }
 W, ROW, HEAD, PAD = 560, 26, 30, 22
 

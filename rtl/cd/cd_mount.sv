@@ -15,7 +15,7 @@
 // 1. Wait SWEEP_CLKS, two of apf_loader's data table sweeps, before sampling disc_size: cd_mount_req comes
 //    one sweep before the size (apf_loader.sv:290-319). 0 is no disc.
 // 2. Read the first min(disc_size, 2352) bytes of slot 2 into bank slot 0. MODE1 sync (00 FF x10 00) at
-//    byte 0: a raw BIN, one data track of file 0 from 0 to disc_size / 2352. Else if the first 64 bytes are
+//    byte 0: a raw BIN, one data track of file 0 over its whole sectors (step 6, on slot 2). Else if the first 64 bytes are
 //    printable ASCII, tab, CR or LF: a CUE. Else no disc (an ISO of 2,048-byte sectors, an audio BIN).
 // 3. A CUE longer than MAX_CUE_BYTES, the bank's 4 x 2,352, is no disc. The rest is read in pieces of
 //    min(disc_size - offset, 2352) into bank slots 1 to 3: byte i of the CUE is then bank word i / 4, lane
@@ -32,12 +32,13 @@
 //    are skipped. At most 99 tracks, all in file 1.
 // 5. getfile slot 2: the picked CUE's path. Its part up to the last '/', then the FILE name, NUL-padded,
 //    flags 0 and size 0, are the 66 words of the parameter struct. openfile slot 3; an error is no disc.
-// 6. The last track ends at the BIN's sectors + PREGAP so far, as LoadCUE does; the BIN's sectors come from
+// 6. The last track ends at the BIN's sectors + PREGAP so far, as LoadCUE does. An .mlcd (first 12 bytes "MLZ" and a zero byte, a
+//    sector count and the index's offset, big-endian) gives them in its header and sets disc_cz; for any other file they come from
 //    a binary search of 2,352-byte reads of slot 3 for the last readable sector, 20 reads, up to 2^20 - 1
 //    sectors (2.4 GB, so that offsets stay in 32 bits). A partial last sector is not counted. disc_bin_size
 //    is not used: apf_loader captures it at every table sweep that shows slot 3, and the RTL cannot tell a
-//    fresh size from a stale one. It is kept for the debug dump of Task 12. bin_sectors is that count, before PREGAP, or a raw
-//    BIN's disc_size / 2352: the data file's size for cd_ring, set with disc_present and 0 without a disc.
+//    fresh size from a stale one. It is kept for the debug dump of Task 12. bin_sectors is that count, before PREGAP, found
+//    the same way for a raw BIN on the picked file: the data file's size for cd_ring, set with disc_present and 0 without a disc.
 //
 // The TOC RAM: 128 entries of toc_entry_t, written here at clk_74a while disc_loading holds cdd_drive at
 // TRAY, read at CLK_48M with one clock of latency. A sector of a PREGAP gap belongs to the track before and
@@ -81,6 +82,8 @@ module cd_mount import cd_defs::*; #(
     output reg  [6:0] track_count = 0,
     output reg [23:0] disc_end = 0,
     output reg [23:0] bin_sectors = 0,      // whole 2,352-byte sectors of the data file
+    output reg        disc_cz = 0,          // the data file is an .mlcd: bin_sectors is its sector count, see cd_host.sv
+    output reg [18:0] disc_cz_ix = 0,       // with disc_cz: the .mlcd index's byte offset / 2,048
     // TOC RAM
     input             CLK_48M,
     input       [6:0] toc_rd_track,
@@ -95,10 +98,10 @@ localparam int SECTOR      = 2352;
 localparam int PROBE_BITS  = 20;
 localparam logic [1:0] K_READ = 0, K_GETFILE = 1, K_OPENFILE = 2;
 
-typedef enum logic [4:0] {
-    M_IDLE, M_SWEEP, M_FIRST, M_BYTE_WAIT, M_SNIFF, M_RAW_DIV, M_PIECE, M_PARSE_RD, M_PARSE_CH,
-    M_ACT1, M_ACT2, M_PARSE_END, M_GETFILE, M_SCAN, M_BUILD, M_BUILD_WR, M_OPEN, M_PROBE, M_PROBE_RD,
-    M_PROBE_RES, M_FINISH, M_FAIL, M_ISSUE, M_CMD
+typedef enum logic [5:0] {
+    M_IDLE, M_SWEEP, M_FIRST, M_BYTE_WAIT, M_SNIFF, M_PIECE, M_PARSE_RD, M_PARSE_CH,
+    M_ACT1, M_ACT2, M_PARSE_END, M_GETFILE, M_SCAN, M_BUILD, M_BUILD_WR, M_OPEN, M_PROBE, M_PROBE_MUL, M_PROBE_RD,
+    M_PROBE_RES, M_FINISH, M_FAIL, M_ISSUE, M_CMD, M_CZ, M_CZ_RES, M_CZ_W1, M_CZ_W2, M_CZ_W3, M_CZ_W4
 `ifdef NEOGEO_WAIT_COUNTER
     , M_T_READ, M_T_READ_RES, M_T_NEXT, M_T_COPY0, M_T_COPY, M_T_COPY_WR, M_T_CUE
 `endif
@@ -131,22 +134,25 @@ function automatic [15:0] t16(input [27:0] t);
     return t[27:12] >= 16'hFFFE ? 16'hFFFE : t[27:12];
 endfunction
 `endif
-reg [31:0] size = 0;
+reg [13:0] size = 0;                // disc_size, when it is at most MAX_CUE_BYTES
+reg        size_big = 0;            // disc_size > MAX_CUE_BYTES
 reg [13:0] i = 0;                   // byte of the CUE, of the response, of the probe count
 reg        eof = 0;
 reg  [2:0] cmd_err = 0;
-reg [15:0] wait_cnt = 0;
+localparam int WAIT_BITS = $clog2(SWEEP_CLKS + 1);
+reg [WAIT_BITS-1:0] wait_cnt = 0;
 
 // Sniff
 reg        sync_ok = 0, printable = 0;
 
 // Parse
-reg [79:0] kw = 0;                  // the last 10 characters of a token
+reg  [6:0] kw_m = 0;                // the token so far is a prefix of keyword K_* below
 reg  [3:0] kw_len = 0;              // 11 or more: too long for any keyword
 reg  [9:0] num = 0;
 reg  [1:0] nd = 0;                  // digits so far, 3 at most
 reg  [1:0] fi = 0;                  // field of mm:ss:ff
-reg  [9:0] mm = 0, ss = 0, idx_no = 0;
+reg  [9:0] mm = 0, ss = 0;
+reg  [1:0] idx = 0;                 // the INDEX number is {1, 0}
 reg        resume_eol = 0;
 reg [13:0] name_off = 0;
 reg  [8:0] name_len = 0;
@@ -154,7 +160,6 @@ reg        files = 0;
 reg  [6:0] ntracks = 0;
 reg        track_open = 0, tr_audio = 0;
 reg [23:0] pregap = 0;
-reg [23:0] lba_r = 0;
 // The track before, waiting for its end
 reg        p_valid = 0, p_audio = 0, p_stop_set = 0;
 reg [23:0] p_start = 0, p_stop = 0, p_file_lba = 0;
@@ -163,18 +168,13 @@ reg [23:0] p_start = 0, p_stop = 0, p_file_lba = 0;
 reg  [8:0] prefix = 0;
 reg  [6:0] w = 0;                   // parameter struct word
 reg  [1:0] k = 0;                   // byte in the word
-reg [31:0] wacc = 0;
 reg        from_resp = 0;
 
-// Probe and raw division
-reg [PROBE_BITS:0] lo = 0, hi = 0, mid = 0;
-reg [31:0] quot = 0, rem = 0;
-reg  [5:0] bit_n = 0;
-
-// TOC RAM write port
-reg        toc_we = 0;
-reg  [6:0] toc_wa = 0;
-toc_entry_t toc_wd = '0;
+// The probe, a binary search by successive approximation: lo is readable, lo + 2^pb is not (2^20 at the start), and the
+// low pb bits of lo are 0, so the sector halfway is lo with bit pb - 1 set
+reg [PROBE_BITS-1:0] lo = 0;
+reg            [4:0] pb = 0;
+wire [PROBE_BITS-1:0] mid = lo | PROBE_BITS'(1) << (pb - 1'd1);
 
 function automatic [7:0] lane(input [31:0] q, input [1:0] n);
     return q[31 - 8 * n -: 8];
@@ -189,34 +189,59 @@ wire        sp   = c == 8'h20 || c == 8'h09;
 wire        eol  = c == 8'h0D || c == 8'h0A;
 wire        sep  = sp || eol;
 wire        dg   = c >= "0" && c <= "9";
-wire [79:0] kwn  = {kw[71:0], c};
+// The keywords a token is matched against, a character at a time: kw_m[k] stays set while the token is a prefix of
+// keyword k, and with kw_len equal to its length the token is that keyword
+localparam int K_FILE = 0, K_TRACK = 1, K_INDEX = 2, K_PREGAP = 3, K_BINARY = 4, K_MODE1 = 5, K_AUDIO = 6;
+function automatic logic kw_char(input [79:0] key, input int len, input [3:0] n, input [7:0] ch);
+    return n < len && ch == key[8 * (len - 1 - n) +: 8];
+endfunction
+function automatic [6:0] kw_hit(input [3:0] n, input [7:0] ch);
+    return {kw_char("AUDIO", 5, n, ch), kw_char("MODE1/2352", 10, n, ch), kw_char("BINARY", 6, n, ch),
+            kw_char("PREGAP", 6, n, ch), kw_char("INDEX", 5, n, ch), kw_char("TRACK", 5, n, ch), kw_char("FILE", 4, n, ch)};
+endfunction
 wire  [9:0] num_next = (num << 3) + (num << 1) + 10'(c - "0");      // num * 10 + digit
 
-// mm:ss:ff as an LBA, mm * 4500 + ss * 75 + ff in shifts and adds
-wire [23:0] mm24 = 24'(mm), ss24 = 24'(ss);
-wire [23:0] msf_lba = (mm24 << 12) + (mm24 << 8) + (mm24 << 7) + (mm24 << 4) + (mm24 << 2) +
-                      (ss24 << 6) + (ss24 << 3) + (ss24 << 1) + ss24 + 24'(num);
-
-// x * 2352 = x * 2048 + x * 256 + x * 32 + x * 16
-function automatic [31:0] times_sector(input [31:0] x);
-    return (x << 11) + (x << 8) + (x << 5) + (x << 4);
-endfunction
-// The offset of the next CUE piece, registered: i is steady on the way into M_PIECE, and the subtract and the
-// compare behind it are a clock's work at clk_74a already (Slow 0C failed by 0.3 ns with it combinational)
-reg  [31:0] next_piece = 0;
-always @(posedge clk_74a) next_piece <= times_sector(32'(i) + 1'd1);
-wire [31:0] probe_off  = times_sector(32'(mid) - 1'd1);    // sector mid - 1 of the BIN
+// One shift-and-add multiplier, a bit of the constants a clock from bit 12 down, mb, for two products that are never
+// needed at once: in M_ACT1 mm:ss:ff as an LBA, mm * 4500 + ss * 75 + ff (ff, num, added at bit 0, where 4500 has
+// none), into lba_r; in M_PROBE_MUL the offset of sector mid - 1 of the BIN, (mid - 1) * 2352. Neither passes 2^32:
+// mm, ss and ff are under 1,000, mid under 2^20
+localparam logic [12:0] C_MM = 13'd4500, C_SS = 13'd75, C_SECTOR = 13'(SECTOR);
+reg  [31:0] acc = 0;
+reg   [3:0] mb = 0;
+wire        m_probe = state == M_PROBE_MUL;
+wire [31:0] m_a     = m_probe ? (C_SECTOR[mb] ? 32'(mid - 1'd1) : 32'd0) : mb == 0 ? 32'(num) : C_MM[mb] ? 32'(mm) : 32'd0;
+wire [31:0] m_b     = !m_probe && C_SS[mb] ? 32'(ss) : 32'd0;
+wire [31:0] m_next  = (acc << 1) + m_a + m_b;
+wire [23:0] lba_r   = acc[23:0];
+// The offset of the next CUE piece. In M_PIECE i is the piece, 0 to 3, and a CUE that gets past its first piece is at
+// most MAX_CUE_BYTES, so its size fits in 14 bits there and in the parse
+wire [13:0] next_piece = i[1:0] == 0 ? 14'(SECTOR) : i[1:0] == 1 ? 14'(2 * SECTOR) : i[1:0] == 2 ? 14'(3 * SECTOR) :
+                         14'(4 * SECTOR);
+wire [13:0] cue_size   = size;
+`ifdef VERILATOR
+initial if (MAX_CUE_BYTES > 4 * SECTOR) $fatal(1, "cd_mount: MAX_CUE_BYTES over the bank's 4 x 2,352 bytes");
+`endif
 
 // The byte of the new path being built: the response's below prefix, the name from the CUE, then 0
 wire [13:0] name_src  = name_off + (i - 14'(prefix));
 wire        in_name   = 9'(i) - prefix < name_len;
 wire  [7:0] build_byte = w >= 64 ? 8'd0 : from_resp ? resp_byte : in_name ? lane(bank_rd_q_74, name_src[1:0]) : 8'd0;
 
-wire [23:0] last_stop = p_stop_set ? p_stop : 24'(lo) + pregap;
-wire        raw_ok    = quot != 0 && quot[31:24] == 0;
+// PREGAP so far plus an INDEX's time, or in M_FINISH plus the BIN's sectors
+wire [23:0] pg_sum    = pregap + (state == M_FINISH ? 24'(lo) : lba_r);
+wire [23:0] last_stop = p_stop_set ? p_stop : pg_sum;
+
+// The TOC RAM's write port, straight from the state, so that the M10K's own input registers hold it: the track before,
+// closed by an INDEX 01 in M_ACT2, and in M_FINISH the last track or a raw BIN's one
+wire        toc_raw = sync_ok && ntracks == 0;
+wire        toc_we  = state == M_FINISH || (state == M_ACT2 && line != L_PREGAP && idx[1] && track_open &&
+                                            ntracks != 7'd99 && p_valid);
+wire  [6:0] toc_wa  = state == M_FINISH && toc_raw ? 7'd0 : ntracks - 1'd1;
+toc_entry_t toc_wd;
+assign toc_wd = state != M_FINISH ? {p_audio, 7'd1, p_start, p_stop_set ? p_stop : pg_sum, p_file_lba} :
+                toc_raw ? {1'b0, 7'd0, 24'd0, 24'(lo), 24'd0} : {p_audio, 7'd1, p_start, last_stop, p_file_lba};
 
 always @(posedge clk_74a) begin
-    toc_we  <= 0;
     path_wr <= 0;
 
     case (state)
@@ -225,7 +250,8 @@ always @(posedge clk_74a) begin
         M_SWEEP:
             if (wait_cnt != 0) wait_cnt <= wait_cnt - 1'd1;
             else begin
-                size <= disc_size;
+                size     <= disc_size[13:0];
+                size_big <= disc_size > MAX_CUE_BYTES;
                 if (disc_size == 0) begin
                     reason <= R_EMPTY;
                     state  <= M_FAIL;
@@ -234,7 +260,7 @@ always @(posedge clk_74a) begin
                     mr_kind      <= K_READ;
                     mr_slot      <= 16'd2;
                     mr_offset    <= 0;
-                    mr_len       <= disc_size < SECTOR ? disc_size : SECTOR;
+                    mr_len       <= 32'(disc_size < SECTOR ? disc_size[11:0] : 12'(SECTOR));
                     mr_bank_slot <= 0;
                     ret          <= M_FIRST;
                     state        <= M_ISSUE;
@@ -248,7 +274,7 @@ always @(posedge clk_74a) begin
                 state  <= M_FAIL;
             end
             else begin
-                sync_ok         <= size >= 12;
+                sync_ok         <= size_big || size >= 12;
                 printable       <= 1;
                 i               <= 0;
                 bank_rd_addr_74 <= 0;
@@ -263,8 +289,8 @@ always @(posedge clk_74a) begin
             if (i < 12 && bank_byte != ((i == 0 || i == 11) ? 8'h00 : 8'hFF)) sync_ok <= 0;
             if (!((bank_byte >= 8'h20 && bank_byte <= 8'h7E) || bank_byte == 8'h09 || bank_byte == 8'h0A || bank_byte == 8'h0D))
                 printable <= 0;
-            if (i == 63 || 32'(i) + 1 == size) begin
-                after_byte <= M_PIECE;  // decided there, with this byte counted, and next_piece of this i
+            if (i == 63 || (!size_big && i + 1'd1 == size)) begin
+                after_byte <= M_PIECE;  // decided there, with this byte counted
                 state      <= M_BYTE_WAIT;
                 i          <= 0;
             end
@@ -278,16 +304,15 @@ always @(posedge clk_74a) begin
         // Decide, then read the CUE's pieces after the first
         M_PIECE:
             if (i == 0 && sync_ok) begin
-                quot  <= 0;
-                rem   <= 0;
-                bit_n <= 6'd31;
-                state <= M_RAW_DIV;
+                lo    <= 0;                 // the same search as a CUE's BIN, on the picked file
+                pb    <= 5'(PROBE_BITS);
+                state <= M_PROBE;
             end
             else if (i == 0 && !printable) begin
                 reason <= R_NOT_CUE;
                 state  <= M_FAIL;
             end
-            else if (i == 0 && size > MAX_CUE_BYTES) begin
+            else if (i == 0 && size_big) begin
                 reason <= R_TOO_LONG;
                 state  <= M_FAIL;
             end
@@ -295,12 +320,12 @@ always @(posedge clk_74a) begin
                 reason <= R_READ;
                 state  <= M_FAIL;
             end
-            else if (next_piece < size) begin
+            else if (next_piece < cue_size) begin
                 i            <= i + 1'd1;
                 mr_kind      <= K_READ;
                 mr_slot      <= 16'd2;
-                mr_offset    <= next_piece;
-                mr_len       <= size - next_piece < SECTOR ? size - next_piece : SECTOR;
+                mr_offset    <= 32'(next_piece);
+                mr_len       <= cue_size - next_piece < SECTOR ? 32'(12'(cue_size - next_piece)) : SECTOR;
                 mr_bank_slot <= 2'(i + 1'd1);
                 ret          <= M_PIECE;
                 state        <= M_ISSUE;
@@ -317,23 +342,9 @@ always @(posedge clk_74a) begin
                 state      <= M_PARSE_RD;
             end
 
-        // disc_size / 2352, restoring, a bit a clock
-        M_RAW_DIV: begin
-            if ({rem[30:0], size[bit_n]} >= SECTOR) begin
-                rem  <= {rem[30:0], size[bit_n]} - SECTOR;
-                quot <= {quot[30:0], 1'b1};
-            end
-            else begin
-                rem  <= {rem[30:0], size[bit_n]};
-                quot <= {quot[30:0], 1'b0};
-            end
-            if (bit_n != 0) bit_n <= bit_n - 1'd1;
-            else state <= M_FINISH;
-        end
-
         // ---- The CUE, a character at a time ----
         M_PARSE_RD:
-            if (32'(i) == size) begin
+            if (i == cue_size) begin
                 eof   <= 1;             // the file ends the last line, as an LF
                 state <= M_PARSE_CH;
             end
@@ -350,17 +361,17 @@ always @(posedge clk_74a) begin
             case (pstate)
                 P_LINE:
                     if (!sep) begin
-                        kw     <= {72'd0, c};
+                        kw_m   <= kw_hit(0, c);
                         kw_len <= 1;
                         pstate <= P_KW;
                     end
 
                 P_KW:
                     if (!sep) begin
-                        kw     <= kwn;
+                        kw_m   <= kw_m & kw_hit(kw_len, c);
                         kw_len <= kw_len == 4'd15 ? kw_len : kw_len + 1'd1;
                     end
-                    else if (kw_len == 4 && kw[31:0] == "FILE") begin
+                    else if (kw_len == 4 && kw_m[K_FILE]) begin
                         line   <= L_FILE;
                         pstate <= P_FSP;
                         if (eol) begin
@@ -368,7 +379,7 @@ always @(posedge clk_74a) begin
                             state  <= M_FAIL;
                         end
                     end
-                    else if (kw_len == 5 && kw[39:0] == "TRACK") begin
+                    else if (kw_len == 5 && kw_m[K_TRACK]) begin
                         line   <= L_TRACK;
                         num    <= 0;
                         nd     <= 0;
@@ -378,13 +389,13 @@ always @(posedge clk_74a) begin
                             state  <= M_FAIL;
                         end
                     end
-                    else if (kw_len == 5 && kw[39:0] == "INDEX") begin
+                    else if (kw_len == 5 && kw_m[K_INDEX]) begin
                         line   <= L_INDEX;
                         num    <= 0;
                         nd     <= 0;
                         pstate <= eol ? P_LINE : P_NUM;
                     end
-                    else if (kw_len == 6 && kw[47:0] == "PREGAP") begin
+                    else if (kw_len == 6 && kw_m[K_PREGAP]) begin
                         line   <= L_PREGAP;
                         num    <= 0;
                         nd     <= 0;
@@ -426,17 +437,17 @@ always @(posedge clk_74a) begin
                         state  <= M_FAIL;
                     end
                     else if (!sp) begin
-                        kw     <= {72'd0, c};
+                        kw_m   <= kw_hit(0, c);
                         kw_len <= 1;
                         pstate <= pstate == P_FT0 ? P_FT : P_TT;
                     end
 
                 P_FT:
                     if (!sep) begin
-                        kw     <= kwn;
+                        kw_m   <= kw_m & kw_hit(kw_len, c);
                         kw_len <= kw_len == 4'd15 ? kw_len : kw_len + 1'd1;
                     end
-                    else if (!(kw_len == 6 && kw[47:0] == "BINARY")) begin
+                    else if (!(kw_len == 6 && kw_m[K_BINARY])) begin
                         reason <= R_SYNTAX;
                         state  <= M_FAIL;
                     end
@@ -472,7 +483,7 @@ always @(posedge clk_74a) begin
                             else pstate <= P_TT0;
                         end
                         else begin
-                            idx_no <= num;
+                            idx    <= {num == 1, num == 0};
                             num    <= 0;
                             nd     <= 0;
                             fi     <= 0;
@@ -482,15 +493,15 @@ always @(posedge clk_74a) begin
 
                 P_TT:
                     if (!sep) begin
-                        kw     <= kwn;
+                        kw_m   <= kw_m & kw_hit(kw_len, c);
                         kw_len <= kw_len == 4'd15 ? kw_len : kw_len + 1'd1;
                     end
-                    else if (kw_len == 10 && kw == "MODE1/2352") begin
+                    else if (kw_len == 10 && kw_m[K_MODE1]) begin
                         track_open <= 1;
                         tr_audio   <= 0;
                         pstate     <= (eol ? P_LINE : P_SKIP);
                     end
-                    else if (kw_len == 5 && kw[39:0] == "AUDIO") begin
+                    else if (kw_len == 5 && kw_m[K_AUDIO]) begin
                         track_open <= 1;
                         tr_audio   <= 1;
                         pstate     <= (eol ? P_LINE : P_SKIP);
@@ -516,6 +527,8 @@ always @(posedge clk_74a) begin
                     else if (sp && nd == 0 && fi == 0) ;
                     else if (sep && nd != 0 && fi == 2) begin
                         resume_eol <= eol;
+                        acc        <= 0;
+                        mb         <= 4'd12;
                         state      <= M_ACT1;
                     end
                     else pstate <= (eol ? P_LINE : P_SKIP);
@@ -524,36 +537,32 @@ always @(posedge clk_74a) begin
             endcase
         end
 
-        // An INDEX or PREGAP line is complete: num is ff
-        M_ACT1: begin
-            lba_r <= msf_lba;
-            state <= M_ACT2;
+        // M_ACT1: an INDEX or PREGAP line is complete, num is ff: its LBA into lba_r. M_PROBE_MUL: the probe's offset
+        M_ACT1, M_PROBE_MUL: begin
+            acc <= m_next;
+            mb  <= mb - 1'd1;
+            if (mb == 0) state <= m_probe ? M_PROBE_RD : M_ACT2;
         end
 
         M_ACT2: begin
             pstate <= resume_eol ? P_LINE : P_SKIP;
             state  <= eof ? M_PARSE_END : M_PARSE_RD;
-            if (line == L_PREGAP) pregap <= pregap + lba_r;
-            else if (idx_no == 0) begin
+            if (line == L_PREGAP) pregap <= pg_sum;
+            else if (idx[0]) begin
                 if (p_valid && !p_stop_set) begin
-                    p_stop     <= lba_r + pregap;
+                    p_stop     <= pg_sum;
                     p_stop_set <= 1;
                 end
             end
-            else if (idx_no == 1) begin
+            else if (idx[1]) begin
                 if (!track_open || ntracks == 7'd99) begin
                     reason <= R_TRACK;
                     state  <= M_FAIL;
                 end
                 else begin
-                    if (p_valid) begin
-                        toc_we <= 1;
-                        toc_wa <= ntracks - 1'd1;
-                        toc_wd <= {p_audio, 7'd1, p_start, p_stop_set ? p_stop : lba_r + pregap, p_file_lba};
-                    end
                     p_valid    <= 1;
                     p_audio    <= tr_audio;
-                    p_start    <= lba_r + pregap;
+                    p_start    <= pg_sum;
                     p_file_lba <= lba_r;
                     p_stop_set <= 0;
                     ntracks    <= ntracks + 1'd1;
@@ -631,13 +640,12 @@ always @(posedge clk_74a) begin
         end
 
         M_BUILD_WR: begin
-            wacc  <= {wacc[23:0], build_byte};
+            path_wdata <= {path_wdata[23:0], build_byte};     // the word, written with its last byte
             i     <= i + 1'd1;
             k     <= k + 1'd1;
             state <= M_BUILD;
             if (k == 3) begin
                 path_addr  <= {1'b0, w};
-                path_wdata <= {wacc[23:0], build_byte};
                 path_wr    <= 1;
                 w          <= w + 1'd1;
                 if (w == 7'd65) begin
@@ -656,12 +664,12 @@ always @(posedge clk_74a) begin
             end
             else begin
                 lo    <= 0;
-                hi    <= {1'b1, {PROBE_BITS{1'b0}}};
+                pb    <= 5'(PROBE_BITS);
 `ifdef NEOGEO_WAIT_COUNTER
                 dbg_open[t_i] <= t16(t_op);
                 state <= M_T_READ;
 `else
-                state <= M_PROBE;
+                state <= M_CZ;
 `endif
             end
 
@@ -685,7 +693,7 @@ always @(posedge clk_74a) begin
         end
 
         M_T_NEXT:
-            if (t_n == 4'd7) state <= M_PROBE;
+            if (t_n == 4'd7) state <= M_CZ;
             else begin
                 mr_kind <= K_GETFILE;
                 mr_slot <= 16'd2;
@@ -730,9 +738,62 @@ always @(posedge clk_74a) begin
         end
 
 `endif
-        // ---- The BIN's sectors: lo readable for sure, hi not ----
+        // ---- An .mlcd names its sector count and its index in its first 12 bytes: "MLZ" and a zero byte, the count and the index's
+        // byte offset, big-endian ----
+        M_CZ: begin
+            mr_kind      <= K_READ;
+            mr_slot      <= 16'd3;
+            mr_offset    <= 0;
+            mr_len       <= 32'd12;
+            mr_bank_slot <= 0;
+            ret          <= M_CZ_RES;
+            state        <= M_ISSUE;
+        end
+
+        // A file shorter than 12 bytes fails the read: not an .mlcd
+        M_CZ_RES:
+            if (cmd_err != 0) state <= M_PROBE;
+            else begin
+                bank_rd_addr_74 <= 0;
+                state           <= M_CZ_W1;
+            end
+
+        // cd_host's port A reads word 0 on this clock, word 1 on the next, word 2 on the one after
+        M_CZ_W1: begin
+            bank_rd_addr_74 <= 12'd1;
+            state           <= M_CZ_W2;
+        end
+
+        M_CZ_W2: begin
+            bank_rd_addr_74 <= 12'd2;
+            state           <= bank_rd_q_74 == 32'h4D4C_5A00 ? M_CZ_W3 : M_PROBE;
+        end
+
+        M_CZ_W3:
+            if (bank_rd_q_74 == 0 || bank_rd_q_74[31:PROBE_BITS] != 0) begin
+                reason <= R_PROBE;
+                state  <= M_FAIL;
+            end
+            else begin
+                lo    <= PROBE_BITS'(bank_rd_q_74);
+                state <= M_CZ_W4;
+            end
+
+        // The index at a multiple of 2,048 bytes, under 2^30
+        M_CZ_W4:
+            if (bank_rd_q_74[10:0] != 0 || bank_rd_q_74[31:30] != 0) begin
+                reason <= R_PROBE;
+                state  <= M_FAIL;
+            end
+            else begin
+                disc_cz_ix <= bank_rd_q_74[29:11];
+                disc_cz    <= 1;
+                state      <= M_FINISH;
+            end
+
+        // ---- The BIN's sectors: lo readable for sure, lo + 2^pb not ----
         M_PROBE:
-            if (hi - lo <= 1) begin
+            if (pb == 0) begin
                 if (lo == 0) begin
                     reason <= R_PROBE;
                     state  <= M_FAIL;
@@ -740,15 +801,16 @@ always @(posedge clk_74a) begin
                 else state <= M_FINISH;
             end
             else begin
-                mid   <= (lo + hi) >> 1;
-                state <= M_PROBE_RD;
+                acc   <= 0;
+                mb    <= 4'd12;
+                state <= M_PROBE_MUL;
             end
 
         // Sector mid - 1
         M_PROBE_RD: begin
             mr_kind      <= K_READ;
-            mr_slot      <= 16'd3;
-            mr_offset    <= probe_off;
+            mr_slot      <= sync_ok ? 16'd2 : 16'd3;    // a raw BIN is the picked file
+            mr_offset    <= acc;
             mr_len       <= SECTOR;
             mr_bank_slot <= 0;
             ret          <= M_PROBE_RES;
@@ -757,32 +819,23 @@ always @(posedge clk_74a) begin
 
         M_PROBE_RES: begin
             if (cmd_err == 0) lo <= mid;
-            else hi <= mid;
+            pb    <= pb - 1'd1;
             state <= M_PROBE;
         end
 
         // ---- Results ----
         M_FINISH: begin
-            toc_we <= 1;
             state  <= M_IDLE;
             reason <= R_OK;
-            if (sync_ok && ntracks == 0) begin
+            if (toc_raw) begin
                 // A raw BIN: file 0 is the picked file itself
-                toc_wa       <= 0;
-                toc_wd       <= {1'b0, 7'd0, 24'd0, quot[23:0], 24'd0};
                 track_count  <= 1;
-                disc_end     <= quot[23:0];
-                bin_sectors  <= quot[23:0];
-                disc_present <= raw_ok;
+                disc_end     <= 24'(lo);
+                bin_sectors  <= 24'(lo);
+                disc_present <= 1;
                 disc_loading <= 0;
-                if (!raw_ok) begin
-                    reason <= R_RAW;
-                    state  <= M_FAIL;
-                end
             end
             else begin
-                toc_wa       <= ntracks - 1'd1;
-                toc_wd       <= {p_audio, 7'd1, p_start, last_stop, p_file_lba};
                 track_count  <= ntracks;
                 disc_end     <= last_stop;
                 bin_sectors  <= 24'(lo);
@@ -797,6 +850,7 @@ always @(posedge clk_74a) begin
             track_count  <= 0;
             disc_end     <= 0;
             bin_sectors  <= 0;
+            disc_cz      <= 0;
             state        <= M_IDLE;
         end
 
@@ -833,11 +887,12 @@ always @(posedge clk_74a) begin
     if ((again || mount_req) && !mr_req && state != M_CMD && state != M_ISSUE) begin
         again        <= 0;
         disc_present <= 0;
+        disc_cz      <= 0;
         disc_loading <= 1;
         sync_ok      <= 0;
         ntracks      <= 0;
         reason       <= R_NONE;
-        wait_cnt     <= 16'(SWEEP_CLKS);
+        wait_cnt     <= WAIT_BITS'(SWEEP_CLKS);
         state        <= M_SWEEP;
 `ifdef NEOGEO_WAIT_COUNTER
         t_n          <= 0;
@@ -854,11 +909,12 @@ always @(posedge clk_74a) begin
         track_count  <= 0;
         disc_end     <= 0;
         bin_sectors  <= 0;
+        disc_cz      <= 0;
     end
 end
 
 // ---- TOC RAM ----
-(* ramstyle = "MLAB, no_rw_check" *) toc_entry_t toc [0:127];
+(* ramstyle = "M10K, no_rw_check" *) toc_entry_t toc [0:127];
 
 always @(posedge clk_74a) if (toc_we) toc[toc_wa] <= toc_wd;
 always @(posedge CLK_48M) toc_rd_entry <= toc[toc_rd_track];

@@ -108,6 +108,7 @@ module apf_loader #(
     input      [31:0] datatable_q,
     input      [31:0] cont1_key,
     input      [31:0] cont2_key,
+    input             vblank,               // the console's, CLK_48M: the turbo's frame tick
 
     output reg        ioctl_download = 0,
     output reg  [7:0] ioctl_index = 0,
@@ -178,7 +179,8 @@ reg        cd_type = 0;         // CD build: 1 = CDZ
 reg  [1:0] cd_region = 0;
 reg        cd_lid = 0;
 reg        cd_turbo = 0;
-reg  [1:0] cpu_clock = 0, stereo_mix = 0, cart_region = 0, lr_buttons = 0;
+reg  [1:0] cpu_clock = 0, stereo_mix = 0, cart_region = 0, turbo_rate = 1;     // 15/s, the menu's default
+reg  [2:0] lr_buttons = 0;
 reg  [7:0] screen_x_r = 0, screen_y_r = 0;
 reg  [3:0] snd_mute = 0;
 reg  [5:0] ch_mute = 0;
@@ -204,7 +206,8 @@ always @(posedge clk_74a) if (settings_wr)
         REG_XRAM:                             xram               <= bridge_wr_data[0];
         REG_ADPCMA_EXT:                       adpcma_ext         <= bridge_wr_data[0];
         REG_CPU_CLOCK:                        cpu_clock          <= bridge_wr_data[1:0];
-        REG_LR_BUTTONS:                       lr_buttons         <= bridge_wr_data[1:0];
+        REG_LR_BUTTONS:                       lr_buttons         <= bridge_wr_data[2:0];
+        REG_TURBO_RATE:                       turbo_rate         <= bridge_wr_data[1:0];
         REG_SCREEN_X:                         screen_x_r         <= bridge_wr_data[7:0];
         REG_SCREEN_Y:                         screen_y_r         <= bridge_wr_data[7:0];
         REG_CH_MUTE:                          ch_mute            <= bridge_wr_data[5:0];
@@ -350,6 +353,7 @@ always @(posedge clk_74a) if (bridge_rd && bridge_addr[31:12] == 20'hF0000)
         REG_MEMCARD:     settings_rd <= 32'(memory_card_enable);
         REG_CPU_CLOCK:   settings_rd <= 32'(cpu_clock);
         REG_LR_BUTTONS:  settings_rd <= 32'(lr_buttons);
+        REG_TURBO_RATE:  settings_rd <= 32'(turbo_rate);
         REG_SCREEN_X:    settings_rd <= 32'($signed(screen_x_r));
         REG_SCREEN_Y:    settings_rd <= 32'($signed(screen_y_r));
         REG_CH_MUTE:     settings_rd <= 32'(ch_mute);
@@ -500,13 +504,13 @@ function automatic [11:0] pick_keys(input [31:0] k);
     pick_keys = {k[15:14], k[9:0]};
 endfunction
 
-localparam int SYNC_W = 3 + 24 + 3 + 3 + 3 + 4 + 1 + 4 + 8 + 16 + 10 + 1;
+localparam int SYNC_W = 3 + 24 + 3 + 3 + 3 + 4 + 1 + 4 + 8 + 16 + 10 + 4;
 
 wire [SYNC_W-1:0] sync_in = {core_reset_74, first_load, rtc_valid,
                              pick_keys(cont2_key), pick_keys(cont1_key), apf_video_ratio, dipsw,
                              memory_card_enable, video_mode, system_type, blocks_gray, sv_tog,
                              cd_type, cd_region, cd_lid, cd_turbo,
-                             cpu_clock, stereo_mix, cart_region, lr_buttons, screen_x_r, screen_y_r, snd_mute, ch_mute};
+                             cpu_clock, stereo_mix, cart_region, turbo_rate, lr_buttons, screen_x_r, screen_y_r, snd_mute, ch_mute};
 reg  [SYNC_W-1:0] sync_1 = 0, sync_2 = 0;
 
 always @(posedge CLK_96M) begin
@@ -518,7 +522,8 @@ wire        core_reset_s, first_load_s, rtc_valid_s, memory_card_s, video_mode_s
 wire        cd_type_s, cd_lid_s, cd_turbo_s;
 wire  [1:0] cd_region_s;
 wire [11:0] key2_s, key1_s;
-wire  [1:0] cpu_clock_s, stereo_mix_s, cart_region_s, lr_buttons_s;
+wire  [1:0] cpu_clock_s, stereo_mix_s, cart_region_s, turbo_rate_s;
+wire  [2:0] lr_buttons_s;
 wire  [3:0] snd_mute_s;
 wire  [5:0] ch_mute_s;
 wire  [2:0] ratio_s, dipsw_s;
@@ -526,17 +531,50 @@ wire  [3:0] blocks_s;
 assign {core_reset_s, first_load_s, rtc_valid_s, key2_s, key1_s, ratio_s, dipsw_s,
         memory_card_s, video_mode_s, system_type_s, blocks_s, sv_tog_s,
         cd_type_s, cd_region_s, cd_lid_s, cd_turbo_s,
-        cpu_clock_s, stereo_mix_s, cart_region_s, lr_buttons_s, screen_x, screen_y, snd_mute_s, ch_mute_s} = sync_2;
+        cpu_clock_s, stereo_mix_s, cart_region_s, turbo_rate_s, lr_buttons_s, screen_x, screen_y, snd_mute_s, ch_mute_s} = sync_2;
 
 // {Start, Select, R1, L1, Y, X, B, A, R, L, D, U} of the APF map. L1 is the A+B button and R1 C+D, MiSTer's joystick[13:12];
-// L/R Buttons can make either of them the ABC button, joystick[11], as MiSTer's J1 line has it
-function automatic [15:0] joy(input [11:0] k, input [1:0] lr);
-    joy = {2'd0, k[9] & lr != 2'd2, k[8] & lr != 2'd1, k[8] & lr == 2'd1 | k[9] & lr == 2'd2,
-           k[10], k[10], k[11], k[7:4], k[0], k[1], k[2], k[3]};
+// L/R Buttons can make either of them the ABC button, joystick[11], as MiSTer's J1 line has it, or the turbo key (3 L, 4 R):
+// while it is held, A-D pass only in the pressed half of the turbo pulse, and the key itself presses nothing
+function automatic [15:0] joy(input [11:0] k, input [2:0] lr, input pulse);
+    logic turbo;
+    turbo = lr == 3'd3 ? k[8] : lr == 3'd4 ? k[9] : 1'b0;
+    joy = {2'd0, k[9] & lr != 3'd2 & lr != 3'd4, k[8] & lr != 3'd1 & lr != 3'd3, k[8] & lr == 3'd1 | k[9] & lr == 3'd2,
+           k[10], k[10], k[11], k[7:4] & {4{pulse | ~turbo}}, k[0], k[1], k[2], k[3]};
 endfunction
 
-assign joystick_0 = joy(key1_s, lr_buttons_s);
-assign joystick_1 = joy(key2_s, lr_buttons_s);
+// The turbo pulse, a pad each: N frames pressed, N released (N = 3, 2, 1 for Turbo Rate 0, 1, 2). It moves when vblank ends,
+// as far as it can be from the vblank interrupt, where games read the pads. A press of A-D or of
+// either shoulder key restarts it pressed, and the partial frame of the press does not count, so it never cuts a press short
+reg  [1:0] vb_s = 0;
+reg        vb_d = 0;
+always @(posedge CLK_96M) begin
+    vb_s <= {vb_s[0], vblank};
+    vb_d <= vb_s[1];
+end
+wire       frame = ~vb_s[1] & vb_d;
+wire [1:0] turbo_n = turbo_rate_s == 2'd0 ? 2'd3 : turbo_rate_s == 2'd2 ? 2'd1 : 2'd2;
+
+reg  [5:0] keys_d1 = 0, keys_d2 = 0;
+reg  [1:0] tcnt1 = 0, tcnt2 = 0;
+reg        pulse1 = 1, pulse2 = 1;
+always @(posedge CLK_96M) begin
+    keys_d1 <= key1_s[9:4];
+    keys_d2 <= key2_s[9:4];
+    if (|(key1_s[9:4] & ~keys_d1)) begin tcnt1 <= 0; pulse1 <= 1; end
+    else if (frame) begin
+        if (tcnt1 >= turbo_n) begin tcnt1 <= 1; pulse1 <= ~pulse1; end
+        else tcnt1 <= tcnt1 + 1'd1;
+    end
+    if (|(key2_s[9:4] & ~keys_d2)) begin tcnt2 <= 0; pulse2 <= 1; end
+    else if (frame) begin
+        if (tcnt2 >= turbo_n) begin tcnt2 <= 1; pulse2 <= ~pulse2; end
+        else tcnt2 <= tcnt2 + 1'd1;
+    end
+end
+
+assign joystick_0 = joy(key1_s, lr_buttons_s, pulse1);
+assign joystick_1 = joy(key2_s, lr_buttons_s, pulse2);
 
 assign apf_core_reset = core_reset_s;
 assign width320       = ratio_s[2];

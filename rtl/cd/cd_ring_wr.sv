@@ -17,7 +17,8 @@
 // apf_loader's block ring. There is no back-pressure and none is needed: the bridge writes one word per 88 clocks of 74.25 MHz (1.18 us),
 // and the mux writes both of its SDRAM words in well under that (sim/mem's test_ring_with_sprites).
 //
-// rw_valid, rw_word and rw_data are a function of CLK_96M registers and of entries that do not move while they are read.
+// rw_valid, rw_word and rw_data are a function of CLK_96M registers, of entries that do not move while they are read and of
+// the second writer's word, which is steady while it is shown.
 // rw_take, one clock, is the mux taking the word shown: the next one shows from the clock after.
 module cd_ring_wr (
     input             clk_74a,
@@ -29,7 +30,15 @@ module cd_ring_wr (
     output            rw_valid,
     output     [24:0] rw_word,      // SDRAM word address
     output     [15:0] rw_data,
-    input             rw_take
+    input             rw_take,
+    // a save state: the mux's flops shift, so rw_take means nothing, and the ring forgets its chunks. The FIFO is emptied.
+    // Up from the freeze to a clock of CLK_48M after the release, as the first rw_take after it is the frozen one
+    input             flush,
+    // the second writer, cd_mlz.sv: one word at a time, shown while the FIFO is empty
+    input             zw_req,       // CLK_48M, whose edges are CLK_96M's; toggles, zw_word and zw_data steady until zw_done
+    input      [18:0] zw_word,      // word in the ring
+    input      [15:0] zw_data,
+    output reg        zw_done = 0   // CLK_96M: takes zw_req's value when the word has been taken
 );
 
 localparam [24:0] RING_WORD  = 25'h0200000;
@@ -56,15 +65,29 @@ reg        half = 0;        // the second SDRAM word of the head, {b3, b2}
 
 wire [49:0] head = fifo[rp[1:0]];
 
-assign rw_valid = (rp ^ (rp >> 1)) != wg_2;
-assign rw_word  = RING_WORD | 25'({head[49:32], half});
-assign rw_data  = half ? {head[7:0], head[15:8]} : {head[23:16], head[31:24]};
+// The mux samples the word shown on the clock before rw_take, so the take belongs to the writer shown then (was_z)
+reg         zq = 0, was_z = 0;
+wire        fifo_ne = (rp ^ (rp >> 1)) != wg_2;
+wire        z_show  = !fifo_ne && zq != zw_done;
+
+assign rw_valid = fifo_ne || z_show;
+assign rw_word  = RING_WORD | (fifo_ne ? 25'({head[49:32], half}) : 25'(zw_word));
+assign rw_data  = !fifo_ne ? zw_data : half ? {head[7:0], head[15:8]} : {head[23:16], head[31:24]};
 
 always @(posedge CLK_96M) begin
     {wg_2, wg_1} <= {wg_1, wg};
-    if (rw_take) begin
-        half <= ~half;
-        if (half) rp <= rp + 1'd1;
+    zq    <= zw_req;
+    was_z <= z_show;
+    if (flush) begin
+        half <= 0;
+        rp   <= {wg_2[2], ^wg_2[2:1], ^wg_2};
+    end
+    else if (rw_take) begin
+        if (was_z) zw_done <= zq;
+        else begin
+            half <= ~half;
+            if (half) rp <= rp + 1'd1;
+        end
     end
 end
 

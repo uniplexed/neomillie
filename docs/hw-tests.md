@@ -195,6 +195,250 @@ owner, files checked over USB SD Access.
 | Memory card of a clone | written to `Saves/ng/uniplexed.NeoMillie/_alternatives/`, the same subfolder as its JSON. A clone's card saved by 0.6.1 sits at the top and is no longer found: `uniplexed-NeoMillie-games.py` moves it |
 | Save state of a clone | written to `Memories/Save States/uniplexed.NeoMillie/`, no subfolder, named after the game |
 
+### Compressed discs on the Pocket (2026-12-07)
+
+The CD core with `.nmz` support (build of e1262a6, packaged as a test zip, before the autofire change), on the SD with
+two discs converted by `python tools/disc_lz_measure.py --write`: Pulstar (664 MB to 442 MB) and Metal Slug 2 (692 MB to
+494 MB). Both `.nmz` files were checked on the PC first: every sector `nmz_read` rebuilds equals the source BIN (data
+sectors on bytes 12 to 2,063), 295,742 and 308,505 sectors, no mismatch. Reported by the owner:
+
+| Disc | CPU Overclock | Result |
+|---|---|---|
+| Metal Slug 2, `.nmz` | 12 MHz and 24 MHz | plays, music and sound effects |
+| Pulstar, `.nmz` | 12 MHz | plays, music and sound effects |
+| Pulstar, `.nmz` | overclocked (speed not stated) | music plays, sound effects seem missing |
+| Pulstar, plain BIN | overclocked (speed not stated) | the same: music plays, sound effects seem missing |
+
+Pulstar on the cartridge core, MVS, overclocked (speed not stated): all sound is gone (owner, 2026-12-07).
+
+Pulstar shows some graphic artifacts on both cores and in every version tried, most of all when the screen changes; the
+game plays fine (owner, 2026-12-07). They show at 12 MHz too, so the overclock is not the cause. They look like brief jumps of
+colour on stray sprites, close to the artifacts a real 3DO shows, in the owner's words. Not yet known: whether MiSTer or a real console shows the same; the owner's MiSTer is on its way.
+
+The missing effects follow the overclock, not the format. CD Turbo 4x did not act on `.nmz` discs in that build; format `NMZ2` adds it (next section).
+
+### Autofire on the Pocket (2026-12-07)
+
+Both 0.6.2 cores with autofire (build of e3d7877, the zips of `tools/package.py`, copied to the SD and checked byte for
+byte): L/R Buttons Turbo / C+D and A+B / Turbo, Turbo Rate. The owner reports that turbo works on both cores.
+
+### Fast Loading on compressed discs (2026-12-07)
+
+The 0.6.2 CD core with format `NMZ2` and `cd_pick.sv` (build of 0f0e8bf, the zip of `tools/package.py`), with Pulstar
+and Metal Slug 2 converted again to `NMZ2` (482 MB and 524 MB, every sector checked against the BIN), all copied to the
+SD and checked byte for byte. The discs only showed up in the Disc list after the SD was ejected from the PC. With Fast
+Loading on, the owner reports that both discs work.
+
+### CD save states with cleared RAM (2026-12-07)
+
+`uniplexed.NeoMillieCD` 0.6.2 test core, `synth/neogeocd` seed 5 (16,067 ALMs, 280 M10K, timing met), built from the
+tree of the commit that adds this entry, on Pocket firmware 3.0. The save state no longer carries the CD build's Z80
+area in CRAM0 or its `Z80RAM`, and the core clears program, PCM and sprite RAM once per core load. The owner reports
+that the core starts, and that a save of Pulstar and one of KOF '99, each taken after a Quit, load back. Saves taken with
+earlier builds do not load, as expected: their tag differs. Both new blobs are 7,724,636 bytes in the `.sta`. With
+`ss_lz.sv`'s LZSS they keep 46.8% (Pulstar) and 60.6% (KOF '99), against 57.5% and 70.1% for the earlier saves of the
+same games (`docs/roadmap.md`, item 3). Pulstar shows stray sprites at the changes between its opening screens, as
+before (the item in the roadmap's Later list).
+
+### Smaller CD ring and mount (2026-12-07)
+
+`uniplexed.NeoMillieCD` 0.6.2 test core, `synth/neogeocd` seed 5 (15,484 ALMs, 280 M10K, timing met), built from the
+tree of the commit that adds this entry: `cd_ring` derives its chunk tags, and `cd_mount` finds a raw BIN's sectors by
+probing. Pocket firmware 3.0, Fast Loading on. The owner reports that all three pass: a `.cue` disc through several
+loads and some play, an `.nmz` disc the same, and a save state that loads back, the save still slow, as no compression is built yet (about 32 s). The owner was offered KOF '99 or Metal
+Slug 2 for the first, Metal Slug 2 NMZ or Pulstar NMZ for the second; which were played was not stated. A raw BIN cannot
+be picked on the Pocket (the Disc slot takes `.cue` only), so the changed path of `cd_mount` is checked by `sim/cue` alone.
+
+### Cartridge save states on firmware 3.0 (2026-12-08)
+
+Checking the open report in `docs/roadmap.md` (item 5). `uniplexed.NeoMillie` 0.6.2 development build already on the
+card (autofire; the save state engine as in 0.6.1), Pocket firmware 3.0. Asked for: save and load in play in Art of
+Fighting 3, KOF 2000 and Metal Slug 5, and at the title screen if one failed. The owner reports that after many tries
+all of them work. The freeze was not reproduced.
+
+### Cartridge save states from `_alternatives` (2026-12-08)
+
+The owner asked whether the report fails because 0.6.1 put clone sets in `Assets/ng/uniplexed.NeoMillie/_alternatives/`.
+Same card, core and firmware as the run above. A copy of the King of Fighters '97 (Korean release) JSON was put in
+`_alternatives/` next to the one in the main list (ROMs in `common/kof97k`). Save and load work from both places.
+Launching from the subfolder is not the cause.
+
+### Metal Slug X with its unpatched program ROM (2026-12-08)
+
+The reporter of the open save state freeze (`docs/roadmap.md`, item 5) named Metal Slug X, on firmware 3.0 and 2.7.
+The owner's Metal Slug X saves and loads; its `mslugx/prom` is a patched one, with the original beside it as
+`old_prom` (3,246 bytes differ). Test entry `_alternatives/Metal Slug X (old prom test).json` on `common/mslugx_oldprom`
+(the same set with `old_prom` as `prom`), core NeoMillie 0.6.2 (`uniplexed.NeoMillie`, 2026-12-07), firmware 3.0. The
+game stops at SNK's "for use with original SNK boards only" screen: the core does not pass Metal Slug X's protection
+with the unpatched ROM, and the reporter, who gets to play, is not using it.
+
+### Save state probe, second run: busy before the done (2026-12-08)
+
+First task of the CD save state compression. Core NeoMillieDebug 0.6.2
+(`uniplexed.NeoMillieDebug`, 2026-12-08, `NEOGEO_SS_PROBE`), firmware 3.0, Metal Slug X. Seven saves, seven loads, one
+more save; files in `build/ssprobe-run2/`, read with `tools/check_ss_probe.py` (all whole, every pattern word right).
+
+| Save | Busy before ok | Size at the done | File |
+|---|---|---|---|
+| 1 | 0 s | 1 MB | whole, 1 MB |
+| 2 | 1 s | 3 MB | whole, 3 MB |
+| 3 | 2 s | 1 MB | whole, 1 MB |
+| 4 | 3 s | 3 MB | whole, 3 MB |
+| 5 | 5 s | 1 MB | whole, 1 MB |
+| 6 | 8 s | 3 MB | no file; save 7 reports that save 6 was never read |
+| 7 | 0 s | 1 MB | whole, 1 MB |
+| 8 | 1 s | 3 MB | whole, 3 MB |
+
+- The Pocket waits through at least 5 s of busy and takes the size given with the done, smaller or larger than the
+  2 MB shown during the busy. Somewhere between 5 and 8 s it gives up and reads nothing.
+- Reads: 1 MB in 3.7 to 5.7 s, 3 MB in 14.1 to 15.1 s. Each 1 KB block starts by reading its first word twice (the
+  bridge's read lag), one read after the last word. In order otherwise.
+- Load 7 (1 MB): written from word 0, in order, gaps 1.4 us to 1.1 ms, 1.48 s first to last, word 8 11.2 us after the
+  first. A load writes about three times faster than a save reads.
+- What the owner saw: save 6 (8 s) went back to the game with no message and no file. Loads 1 to 3 (0, 1, 2 s) worked;
+  loads 4 and 5 (3 and 5 s, refused by design) showed the Pocket's error and the game went on; load 6 (8 s) failed once,
+  and the retry (load 7, 0 s) worked. No freeze anywhere.
+- Gate of Task 1: passed. A busy of up to 5 s on a save or a load is served, the size can be given with the done, and
+  load writes start at word 0 in order with word 8 11.2 us after the first. The plan's busy of about 2.2 s fits;
+  keep it well under 5 s.
+
+### Published 0.6.1 cartridge core, Metal Slug X (2026-12-08)
+
+The runs of 2026-12-08 above for the open report were on a 0.6.2 development build, so the released one was still
+untried. `uniplexed.NeoMillie` 0.6.1 (2026-12-06) was installed from a copy of the zip on the public release (same
+SHA-256 as GitHub's, bitstream `3c5b5c4664645954`); only `Cores/uniplexed.NeoMillie/` was replaced, the card's game
+list stayed. Firmware 3.0, the owner's patched `mslugx/prom`. Asked for: saves and loads in play, from the menu and by
+shortcut, and again after a Quit, with the time a save takes. The owner reports that it saves and loads well; which
+steps were run and the time were not stated. The freeze was not reproduced.
+
+### CD save states compressed, first run (2026-12-08)
+
+`synth/neogeocd` seed 5 with `rtl/cd/cd_ss_lz.sv` wired into `core_top.v` (uncommitted tree): 16,794 ALMs, over the
+16,600 budget, and 290 M10K, timing met (worst setup slack +0.254 ns). Packaged as a separate core,
+`uniplexed.NeoMillieCDLZ` 0.6.2 (2026-12-08, bitstream `dfc658336d7c9b8f`), beside the card's NeoMillieCD. Firmware
+3.0. Reported by the owner: saves and loads work and take about 25 s. The card holds two saves of The King of
+Fighters '97 and one of Fatal Fury 3; `tools/check_ss_lz.py` finds each whole and decoding to the full 7,671,180
+bytes. Their blobs keep 58.5%, 58.9% and 66.9% of the raw size: 4.49 to 5.13 MB, 19.8 to 22.6 s at 4.4 s a MB, plus
+about 2.4 s of compression before the done (`sim/sscd`), against about 34 s raw. On the same three blobs, as a
+reference: entropy coding of the same LZSS tokens would keep 48.5% to 55.4%, zlib -9 39.0% to 46.2%, lzma 31.7% to
+37.8%.
+
+### CD save states with LZMA, first run (2026-12-09)
+
+`uniplexed.NeoMillieCDLZ` 0.6.2 (2026-12-09, bitstream `15bf38283d150ee4`), stage 1 of
+the common compression engine: `rtl/cd/cd_lzma.sv` behind `cd_ss_lz.sv`, blob
+layout 4, `synth/neogeocd` seed 1 (16,340 ALMs, 289 M10K, timing met). It replaced the LZSS test core of 2026-12-08 in
+the same folder. Firmware 3.0. Reported by the owner: saves and loads work, and take about as long as the LZSS core's
+(about 25 s), maybe a little less; not timed with a stopwatch. Two new saves on the card, copied to
+`build/pocket-runs/2026-12-09-lzma/` (the folder also holds the three layout 3 saves of 2026-12-08, which
+`tools/check_ss_lz.py` now refuses by name):
+
+| Save | Blob | Of the raw size | At 4.4 s a MB | Coder steps per raw byte |
+|---|---|---|---|---|
+| Fatal Fury 3 | 3,496,548 bytes | 45.6% | 15.4 s | 4.78 |
+| Metal Slug 2 | 3,574,992 bytes | 46.6% | 15.7 s | 4.85 |
+
+Both are whole; their streams decode to the full 7,671,180 bytes with the model and with Python's `lzma`, and each is
+byte for byte the model's `encode()` of the bytes it decodes to. Fatal Fury 3's save of 2026-12-08 kept 66.9% (5.13 MB,
+22.6 s at 4.4 s a MB).
+
+Correction, 2026-12-10: the compression before the done was first given here as about 4 s, from the coder alone in
+`sim/lzma`. Through `cd_ss_lz` it was 5.35 s on Fatal Fury 3's blob and 5.16 s on KOF '99's, as the coder waited for
+its input. That is at the limit: the probe's run of 2026-12-08 found that the Pocket waits through 5 s and gives up
+somewhere between 5 and 8 s.
+
+### Faster CD save state compression (2026-12-10)
+
+`uniplexed.NeoMillieCDLZ` 0.6.2 (2026-12-10, bitstream `2ee3fc732f7089b5`), the same folder: `cd_ss_lz.sv` asks for the
+next engine word while the coder takes the last one, and `cd_lzma.sv` looks for the next token while it codes one, with
+2 clocks a coded bit. The streams are unchanged. `synth/neogeocd` seed 1: 16,349 ALMs, 289 M10K, timing met. In
+simulation the compression before the done is 2.78 s on Fatal Fury 3's blob, 2.76 s on KOF '99's and 3.04 s on data that
+does not compress (it was 7.7 s). Firmware 3.0. Reported by the owner: it works, and a save feels quicker; not timed
+with a stopwatch. The new save on the card, of The King of Fighters '99, is copied to
+`build/pocket-runs/2026-12-10-speed/`: 2,986,812 bytes (38.9% of the raw size, 13.1 s at 4.4 s a MB), whole, decoding to
+the full 7,671,180 bytes with the model and with Python's `lzma`, and byte for byte the model's `encode()` of them. With
+the simulated 2.8 s of compression that is about 16 s.
+
+### Cartridge core, `.neo` probe (2026-12-12)
+
+`NeoMillieNEO` (`Cores/uniplexed.NeoMillieNEO`, 0.6.2, 2026-12-12), branch `claude/cart-neo` at 7bb4946: 11,919 ALMs,
+273 M10K, timing met. Slot 0 is deferred and takes `json` and `neo`, slots 3 to 7 are optional. Three files made with
+`tools/cart_convert.py` from the owner's Darksoft folders, each read back equal to its folder: Puzzle De Pon (3,411,968
+bytes), Metal Slug (27,529,216) and KOF '98 (90,574,848). None needs settings.
+
+| Question of the design | Result |
+|---|---|
+| Does slot 0 show and accept `.neo` beside the `.json` files? | yes |
+| Does the host serve about 91 MB while the core holds the console in reset? | yes, KOF '98 and Metal Slug start |
+| Does each game keep its own save after Quit? | yes |
+| Does the Darksoft entry of Puzzle De Pon still load with slots 3 to 7 optional? | yes |
+
+The owner's words: "cargo kof", "cargo metal slug tambien", and to the list of checks, pictures and sound included, "si a
+todo paso". The host shows a short bar for slot 0, then the screen stays black while the core reads. No load time was
+taken, and save states were not tried. The card holds one memory card file a game, named after the file picked:
+`KOF 98.sav`, `Metal Slug.sav`, `Puzzle De Pon.sav`, and `Puzzle De Pon!.sav` for the Darksoft entry.
+
+### Cartridge core, "ready to run" held until the `.neo` is in (2026-12-12)
+
+`NeoMillieLOAD` (`Cores/uniplexed.NeoMillieLOAD`, 0.6.2, 2026-12-12), branch `claude/cart-neo-setup` at 7f936c1: the probe
+above with `status_setup_done` raised only after `cart_file` has finished, to see whether the host keeps its own loading
+screen. It does not work: the Pocket shows an error, in the owner's words "error in framework". Which game was picked and the
+rest of the message were not noted. Dropped: the core raises setup done as before and draws its own bar.
+
+### Cartridge core, `.mlz` and the loading bar (2026-12-12)
+
+`NeoMillieMLZ` (`Cores/uniplexed.NeoMillieMLZ`, 0.6.2, 2026-12-12, bitstream `baff8dc96358b91d`), branch `claude/cart-mlz`:
+14,023 ALMs, 283 M10K, timing met. Files made with the converter from the owner's Darksoft folders.
+
+| Game | File | Result |
+|---|---|---|
+| Puzzle De Pon | 872,960 bytes | bar, then the game |
+| The King of Fighters '98 | 38,791,680 bytes | starts and plays, opened after Quit |
+| Metal Slug 5 (PVC, settings in the file) | 31.7 MB | starts and plays |
+| The King of Fighters '99 (SMA, settings in the file) | 34.2 MB | starts and plays |
+
+Changing game from the core's menu does nothing: a short load of the host's, no bar, and no new game. With slot 0 deferred
+the host only announces the pick. Slot 0 stopped being user-reloadable after this run (25f04a6), so a game is changed with
+Quit. The owner finds that the `.mlz` games load faster than the normal entries, in their words "cargan mas rapido que las
+roms normales"; not timed. The card holds one memory card file for each of the four games. Not reported yet: NAM-1975, save
+states, sleep and the menu during a load.
+
+### CD core, a disc as `.mlcd` (2026-12-12)
+
+`NeoMillieCDMLZ` (`Cores/uniplexed.NeoMillieCDMLZ`, 0.6.2, 2026-12-12, bitstream `a2b64046d76f4295`), branch
+`claude/nmz-stage2` at d4a0912: 16,418 ALMs, 289 M10K, timing met. Pulstar as `.mlcd`, 377,453,312 bytes against 695,585,184
+of the BIN, made by the converter. Reported by the owner: it works, with the same graphic artifacts as ever (stray sprites
+at screen changes, seen before on both cores and with the plain BIN), so they do not come from the compression. A save state
+made while the disc was loading and one made in play both load back, and the disc also loads and plays with Fast Loading
+off (the owner's "1 si 2 si 3 si" to those three checks). Not tried: the wait counter's build on an `.mlcd`.
+
+### Cartridge core, changing game from the menu (2026-12-12)
+
+The released 0.6.1 changes game from the menu (owner). Two test cores with the `.mlz` bitstream `baff8dc96358b91d`, 0.6.2,
+both with slot 0 not deferred and parameters 0x1D3: `NeoMillieSwapA` also had `size_maximum` 65536.
+
+| From | To | `NeoMillieSwapB` |
+|---|---|---|
+| JSON entry | JSON entry | changes |
+| JSON entry | `.mlz` | changes, with the host's bar |
+| `.mlz` | JSON entry | changes |
+| `.mlz` | `.mlz` | does not: the picture of the first game stays frozen |
+
+`SwapA` froze the same way from `.mlz` to `.mlz`. Why the host treats that case differently is not known. Without
+`deferload` the host also loads the whole file itself before the core reads it. The owner kept one file per game.
+
+### Cartridge core, one `.mlz` to another: two fixes that did not work (2026-12-12)
+
+Same test core, `NeoMillieMLZ`, from Puzzle De Pon to NAM-1975 without Quit.
+
+| Build | Change | Result |
+|---|---|---|
+| d08630e | a header read that fails or is late is asked again | the core's bar, stopped |
+| the same, with its state drawn under the bar (not released) | | one header read issued, never answered, no error code; the counters were fresh, so the bitstream had been loaded again |
+| 0d9dfd8 | the header read waits for Reset Exit | the bar, empty |
+
+Both changes were reverted, so 0.6.2 ships the reader the game tests above ran. The cause is not known.
+
 ---
 
 NeoMillie is free. If it is useful to you, [donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=A72RAVHX98628).

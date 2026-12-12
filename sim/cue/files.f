@@ -8,5 +8,6 @@ upstream/core-template/src/fpga/apf/common.v
 upstream/core-template/src/fpga/apf/mf_datatable.v
 upstream/core-template/src/fpga/core/core_bridge_cmd.v
 sim/models/altera_stubs.sv
+rtl/millielz/millielz_audio.sv
 rtl/cd/cd_host.sv
 rtl/cd/cd_mount.sv

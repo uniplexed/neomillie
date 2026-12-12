@@ -102,6 +102,7 @@ module tb_cd_fetch;
         .mr_req(1'b0), .mr_kind(2'd0), .mr_slot(16'd0), .mr_offset(32'd0), .mr_len(32'd0), .mr_bank_slot(2'd0),
         .mr_done(), .mr_err(), .rs_hold(1'b0), .rs_free(),
         .fr_req, .fr_slot, .fr_offset, .fr_bridge, .fr_len, .fr_done, .fr_err,
+        .fr_lba(24'd0), .zd_req(), .zd_first(), .zd_done(1'b0), .zd_more(1'b0), .zd_err(1'b0), .zb_sel(1'b0), .zb_addr(12'd0),   // no .mlcd group here
         .ws_req(1'b0), .ws_done(), .ws_err(),
         .bank_rd_addr, .bank_rd_q, .bank_rd_addr_74(12'd0), .bank_rd_q_74(),
         .path_addr(8'd0), .path_wr(1'b0), .path_wdata(32'd0), .path_q()

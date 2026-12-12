@@ -68,10 +68,10 @@ module ss_core (
 
     // The bulk regions: pocket/mem_map.svh's places, as 16-bit words (chips: 0 CRAM0, 1 CRAM1, 2 SDRAM, 3 SRAM)
 `ifdef NEOGEO_CD
-    localparam int NBK = 5;                                       // PROG, Z80, PCM, SPR, FIX
-    localparam int BK_LW   [NBK] = '{20, 15, 19, 21, 16};
-    localparam int BK_CHIP [NBK] = '{0, 0, 1, 2, 3};
-    localparam int BK_BASE [NBK] = '{0, 'hF80000 >> 1, 0, 0, 0};
+    localparam int NBK = 4;                                       // PROG, PCM, SPR, FIX; the CD's Z80 RAM is in M10K
+    localparam int BK_LW   [NBK] = '{20, 19, 21, 16};
+    localparam int BK_CHIP [NBK] = '{0, 1, 2, 3};
+    localparam int BK_BASE [NBK] = '{0, 0, 0, 0};
 `else
     localparam int NBK = 1;                                       // the MVS backup RAM, 64 KB
     localparam int BK_LW   [NBK] = '{15};

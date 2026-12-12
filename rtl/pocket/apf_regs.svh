@@ -56,7 +56,8 @@ localparam [11:0] REG_DIPSW           = 12'h104;    // 1 = on: bit 0 settings mo
 localparam [11:0] REG_SYSTEM_TYPE     = 12'h108;
 localparam [11:0] REG_MEMCARD         = 12'h10C;    // bit 0: 1 = card unplugged
 localparam [11:0] REG_CPU_CLOCK       = 12'h110;    // 0 = 12 MHz, 1 = 16 MHz, 2 = 24 MHz; a change restarts the core
-localparam [11:0] REG_LR_BUTTONS      = 12'h118;    // 0 L A+B, R C+D; 1 L ABC; 2 R ABC (MiSTer's ABC key)
+localparam [11:0] REG_TURBO_RATE      = 12'h114;    // 0 = 10/s, 1 = 15/s (the default and the reset value), 2 = 30/s
+localparam [11:0] REG_LR_BUTTONS      = 12'h118;    // 0 L A+B, R C+D; 1 L ABC; 2 R ABC (MiSTer's ABC key); 3 L turbo; 4 R turbo
 // Video
 localparam [11:0] REG_VIDEO_MODE      = 12'h200;
 localparam [11:0] REG_SCREEN_X        = 12'h204;    // signed pixels, right is positive

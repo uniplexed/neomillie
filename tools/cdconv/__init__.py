@@ -8,16 +8,19 @@
 """Disc image conversion for the NeoMillieCD core: every reader gives a track list, one writer makes NAME.bin and NAME.cue.
 
 A disc is written to DEST/.NAME.partial/ and renamed to DEST/NAME/ only when complete, so an error or a cancel
-never leaves a disc that looks whole.
+never leaves a disc that looks whole. With mlcd, the BIN is then compressed into NAME.mlcd (mlcd.py), checked
+sector by sector and removed.
 """
 import os
 import shutil
 import wave
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from . import alcohol, chd, clonecd, cue, discjuggler, nero
+from . import mlcd as mlcd_mod
 from .disc import SECTOR, ConvertError, check_space, default_name, find_tool, safe_name, track_sectors, write_bin
 
 EXTENSIONS = (".cue", ".ccd", ".mds", ".nrg", ".cdi", ".chd")
@@ -29,6 +32,7 @@ class Result:
     sectors: int
     gaps: int
     skipped: bool
+    mlcd_bytes: Optional[int] = None
 
 
 def inside(path: Path, folder: Path) -> bool:
@@ -98,8 +102,9 @@ def load(source: Path, workdir: Path, tools: Optional[Dict[str, str]] = None, ca
 
 
 def convert(source: Path, dest: Path, name: str, overwrite: bool = False, tools: Optional[Dict[str, str]] = None,
-            progress=None, cancel=None) -> Result:
-    """Convert one disc into dest/name. An existing dest/name is skipped unless overwrite is set."""
+            progress=None, cancel=None, mlcd: bool = False) -> Result:
+    """Convert one disc into dest/name. An existing dest/name is skipped unless overwrite is set. With mlcd, the
+    disc is NAME.mlcd and NAME.cue, the BIN only a step on the way."""
     source, dest = Path(source), Path(dest)
     name = safe_name(name)
     out = dest / name
@@ -116,9 +121,16 @@ def convert(source: Path, dest: Path, name: str, overwrite: bool = False, tools:
         if any(inside(t.source, out) for t in tracks):
             raise ConvertError(f"{out}: would overwrite the source. Pick another DEST or --name")
         ffmpeg = tool("ffmpeg", tools)
-        check_space(dest, sum(track_sectors(t, ffmpeg) for t in tracks) * SECTOR)
-        at, gaps = write_bin(tracks, partial, name, ffmpeg, progress, cancel)
+        size = sum(track_sectors(t, ffmpeg) for t in tracks) * SECTOR
+        check_space(dest, 2 * size if mlcd else size)     # the .mlcd is written beside the BIN
+        part = (lambda f: progress(f / 2)) if mlcd and progress else progress
+        at, gaps = write_bin(tracks, partial, name, ffmpeg, part, cancel)
         shutil.rmtree(partial / ".work", ignore_errors=True)
+        mlcd_bytes = None
+        if mlcd:
+            with ProcessPoolExecutor() as pool:
+                mlcd_bytes = mlcd_mod.from_bin(partial, name, pool, (lambda f: progress(0.5 + f / 2)) if progress
+                                             else None, cancel)
         if out.exists():
             shutil.rmtree(out)
         partial.rename(out)
@@ -129,4 +141,4 @@ def convert(source: Path, dest: Path, name: str, overwrite: bool = False, tools:
     except BaseException:
         shutil.rmtree(partial, ignore_errors=True)
         raise
-    return Result(out, at, gaps, False)
+    return Result(out, at, gaps, False, mlcd_bytes)

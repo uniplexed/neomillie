@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Generates the CD core's save state netlist into build/ss/vcd (tools/ss_gen.py). Run from the repository root; add --check to prove the netlist (hours).
 # Needs the upstream submodule, tools/oss-cad-suite and build/ss/T80pa_vqm.v
+# (docs/2026-11-17-save-states-assessment.md, section 12).
 set -e
 mkdir -p build/ss/vcd
 export PATH="$PWD/tools/oss-cad-suite/bin:$PWD/tools/oss-cad-suite/lib:$PATH"
@@ -17,7 +18,7 @@ always @(status" \
   --fix "fx68k.sv:regs68L[i] <= '0;:regs68L[i] = '0;" --fix "fx68k.sv:regs68H[i] <= '0;:regs68H[i] = '0;" \
   --data $U/cpu/FX68K/microrom.mem --data $U/cpu/FX68K/nanorom.mem \
   -D NEOGEO_READY_COMB=1 -D NEOGEO_CD=1 -I rtl/pocket -I rtl/cd --ram dpram --bus-clock CLK_48M \
-  tools/ss_ram_stubs.sv rtl/cd/cdd_drive.sv rtl/cd/cd_host.sv rtl/cd/cd_mount.sv rtl/cd/cd_fetch.sv rtl/cd/cd_ring.sv rtl/cd/cd_ring_wr.sv rtl/cd/cd.sv rtl/cd/lc8951.v $U/cd/drive.v $U/cd/cdda.v sim/models/altera_stubs.sv build/ss/T80pa_vqm.v rtl/top/neogeo_pocket.sv \
+  tools/ss_ram_stubs.sv rtl/cd/cdd_drive.sv rtl/millielz/millielz_audio.sv rtl/cd/cd_host.sv rtl/cd/cd_mount.sv rtl/cd/cd_fetch.sv rtl/cd/cd_ring.sv rtl/cd/cd_ring_wr.sv rtl/cd/cd_pick.sv rtl/cd/cd.sv rtl/cd/lc8951.v $U/cd/drive.v $U/cd/cdda.v sim/models/altera_stubs.sv build/ss/T80pa_vqm.v rtl/top/neogeo_pocket.sv \
   rtl/pocket/pocket_mem_mux.sv rtl/pocket/sdram_ctrl.sv rtl/pocket/cram_ctrl.sv rtl/pocket/sram_port.sv \
   rtl/pocket/bios_model.sv rtl/pocket/pll_mvs_cfg.sv $U/jt12/hdl/jt10.v $U/jt12/hdl/jt12_rst.v rtl/jt12/jt12_mmr.v \
   rtl/jt12/jt12_top.v $U/jt12/hdl/jt12_acc.v $U/jt12/hdl/jt12_single_acc.v rtl/jt12/jt12_eg.v \

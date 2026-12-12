@@ -1,6 +1,6 @@
 # The released cartridge core, with save states: neogeo_pocket replaced by its save state netlist (tools/ss_gen.py,
 # tools/ss_netlist_cart.sh; tools/build.py generates it into build/ss/v5) and rtl/ss/ss_engine.sv answering the Pocket's
-# save state commands. The file list follows
+# save state commands (docs/2026-11-17-save-states-assessment.md, section 12). The file list follows
 # ../neogeo_core.qsf, which the debug build uses: a new source file goes in both.
 # RD_WAIT 8 meets the tAA budget, and on the wait counter 7 gave the 68K no gain over it.
 set_global_assignment -name TOP_LEVEL_ENTITY apf_top
@@ -26,6 +26,10 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/ss/ss_engine.sv
 set_global_assignment -name SEARCH_PATH ../../build/ss/v5
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/ss/ss_dpram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pocket/apf_loader.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pocket/cart_file.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pocket/load_bar.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/millielz/millielz.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/millielz/millielz_apf.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pocket/neo_sma_pocket.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pocket/video_out.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pocket/audio_i2s.sv

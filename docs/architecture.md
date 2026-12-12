@@ -49,6 +49,24 @@ memories. An audio sector goes straight to the sound output as the disc's music.
 The memory holds different things than on a cartridge. The program, the sprites, the text layer and the samples all
 live in RAM the BIOS fills from the disc, which is why a game can swap them while it runs.
 
+### Compressed discs
+
+A disc can also be an `.mlcd` file, compressed with [MillieLZ](https://github.com/uniplexed/millielz). MillieLZ has a reader
+of its own for such files, meant as a reference for other cores. This core does not use it. The CD core is nearly full, with
+under 200 of its 16,600 logic blocks (ALMs) free, and the reference reader needs about 1,600. So the work is spread over
+parts that were already there:
+
+- The disc mount recognises the file and finds its index.
+- `cd_host`, which makes the file requests, also looks up the index. It keeps the compressed data in the same buffer that
+  holds sectors when a disc is not compressed.
+- Data goes through Fast Loading's ring in SDRAM, with Fast Loading on or off. The ring reads 16 sectors at a time, which is
+  why the file compresses them in groups of 16. Music takes the ordinary path and is unpacked in `cd_host`.
+- One decompressor serves the disc and the save states. Saving or loading a state stops the console and takes the
+  decompressor, and the group that was being unpacked is read again afterwards.
+
+It also relies on what Neo Geo CD discs look like: one data track at the start, then music. The sync pattern and the error
+correction of each sector are left out, as the console never reads them here.
+
 ## Defaults
 
 Most defaults match a real console. The cartridge core starts as the arcade board, and the CD core starts with Fast
@@ -63,6 +81,7 @@ Loading on, which no console had.
 | PAL Output | Off, 60 Hz | Off, 60 Hz |
 | Stereo Mix, sound mutes | None | None |
 | L/R Buttons | A+B / C+D | A+B / C+D |
+| Turbo Rate | 15/s | 15/s |
 
 `pocket/neogeo/interact.json` and `pocket/neogeocd/interact.json` hold them.
 
@@ -83,7 +102,7 @@ result at about 4.4 s per MB, about 32 s for the CD core's 7.3 MB.
 | Memory arbiter and chip controllers | `rtl/pocket/pocket_mem_mux.sv`, `cram_ctrl.sv`, `sdram_ctrl.sv`, `sram_port.sv` |
 | Picture out | `rtl/pocket/video_out.sv` |
 | Save states | `rtl/ss/`, `tools/ss_gen.py`, `tools/ss_netlist_cart.sh`, `tools/ss_netlist_cd.sh`, which `tools/build.py` runs |
-| CD drive | `rtl/cd/`: `cd_mount.sv`, `cd_host.sv`, `cd_fetch.sv`, `cd_ring.sv`, `cd_ring_wr.sv`, `cdd_drive.sv`, `lc8951.v`, `cd.sv` |
+| CD drive | `rtl/cd/`: `cd_mount.sv`, `cd_host.sv`, `cd_fetch.sv`, `cd_ring.sv`, `cd_ring_wr.sv`, `cd_pick.sv`, `cd_mlz.sv`, `cdd_drive.sv`, `lc8951.v`, `cd.sv` |
 | Menus and slots | `pocket/neogeo/` and `pocket/neogeocd/` |
 | Test benches | `sim/`, run with `python tools/sim.py <bench>` |
 

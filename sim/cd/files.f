@@ -15,6 +15,7 @@ rtl/cd/cd.sv
 upstream/NeoGeo_MiSTer/rtl/cd/drive.v
 rtl/cd/lc8951.v
 upstream/NeoGeo_MiSTer/rtl/cd/cdda.v
+rtl/millielz/millielz_audio.sv
 rtl/cd/cd_host.sv
 rtl/cd/cd_fetch.sv
 rtl/cd/cd_ring_wr.sv

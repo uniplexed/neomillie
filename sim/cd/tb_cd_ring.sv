@@ -105,6 +105,7 @@ module tb_cd_ring;
         .mr_req(1'b0), .mr_kind(2'd0), .mr_slot(16'd0), .mr_offset(32'd0), .mr_len(32'd0), .mr_bank_slot(2'd0),
         .mr_done(), .mr_err(), .rs_hold(1'b0), .rs_free(),
         .fr_req, .fr_slot, .fr_offset, .fr_bridge, .fr_len, .fr_done, .fr_err,
+        .fr_lba(24'd0), .zd_req(), .zd_first(), .zd_done(1'b0), .zd_more(1'b0), .zd_err(1'b0), .zb_sel(1'b0), .zb_addr(12'd0),   // no .mlcd group here
         .ws_req(1'b0), .ws_done(), .ws_err(),
         .bank_rd_addr(12'd0), .bank_rd_q(), .bank_rd_addr_74(12'd0), .bank_rd_q_74(),
         .path_addr(8'd0), .path_wr(1'b0), .path_wdata(32'd0), .path_q()
@@ -120,8 +121,9 @@ module tb_cd_ring;
     logic       rw_take = 0;
 
     cd_ring_wr ring_wr (
-        .clk_74a(clk74), .bridge_wr, .bridge_addr, .bridge_wr_data,
-        .CLK_96M(clk48), .rw_valid, .rw_word, .rw_data, .rw_take);
+        .flush(1'b0), .clk_74a(clk74), .bridge_wr, .bridge_addr, .bridge_wr_data,
+        .CLK_96M(clk48), .rw_valid, .rw_word, .rw_data, .rw_take,
+        .zw_req(1'b0), .zw_word(19'd0), .zw_data(16'd0), .zw_done());
 
     always @(posedge clk48) begin
         rw_take <= rw_valid && !rw_take;
@@ -154,6 +156,7 @@ module tb_cd_ring;
         .CLK_48M(clk48), .nRESET, .disc_present, .resync(1'b0),
         .req_lba, .req_audio, .req_file, .req_file_lba, .req_valid, .req_done,
         .file_bytes,
+        .cz(1'b0), .fr_lba(),
         .fr_req, .fr_slot, .fr_offset, .fr_bridge, .fr_len, .fr_done, .fr_err,
         .rr_req, .rr_word, .rr_done, .rr_data,
         .cd_dl_download, .cd_dl_audio, .cd_dl_wr, .cd_dl_addr, .cd_dl_data,
@@ -165,6 +168,11 @@ module tb_cd_ring;
     // ---- Checks ----
     int errors = 0, tests = 0;
     string test = "";
+    // Chunk c's first sector, as cd_ring derives it from head and the next fill's position
+    function automatic int chunk_lba(input int c);
+        return int'(dut.nxt_lba) - 16 * (1 + ((int'(dut.head) - c) & 15));
+    endfunction
+
     function automatic void check(input bit ok, input string msg);
         if (!ok) begin
             errors++;
@@ -492,9 +500,9 @@ module tb_cd_ring;
             // every sector of a chunk that is still valid, in a row, as the BIOS reads a file
             for (int k = 0; k < 16; k++) begin
                 s0 = streams;
-                request(int'(dut.tag_lba[c]) + k, 0, t);
+                request(chunk_lba(c) + k, 0, t);
                 wait_done();
-                check_stream(s0, $sformatf("%0d after the reset, chunk %0d", int'(dut.tag_lba[c]) + k, c));
+                check_stream(s0, $sformatf("%0d after the reset, chunk %0d", chunk_lba(c) + k, c));
             end
             break;
         end

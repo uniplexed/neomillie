@@ -1,3 +1,4 @@
 {
-    "declare_ai": ["Claude Code"]
+    "declare_ai": ["Claude Code"],
+    "plugins": ["https://github.com/uniplexed/neomillie-games-plugin"]
 }

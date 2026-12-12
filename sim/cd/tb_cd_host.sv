@@ -98,6 +98,7 @@ module tb_cd_host;
         .bridge_addr, .bridge_wr, .bridge_wr_data, .bridge_rd, .bridge_rd_data(host_rd_data),
         .mr_req, .mr_kind, .mr_slot, .mr_offset, .mr_len, .mr_bank_slot, .mr_done, .mr_err,
         .fr_req, .fr_slot, .fr_offset, .fr_bridge, .fr_len, .fr_done, .fr_err,
+        .fr_lba(24'd0), .zd_req(), .zd_first(), .zd_done(1'b0), .zd_more(1'b0), .zd_err(1'b0), .zb_sel(1'b0), .zb_addr(12'd0),   // no .mlcd group here
         .ws_req, .ws_done, .ws_err,
         .bank_rd_addr, .bank_rd_q, .bank_rd_addr_74, .bank_rd_q_74,
         .path_addr, .path_wr, .path_wdata, .path_q

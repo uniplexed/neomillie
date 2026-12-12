@@ -50,6 +50,7 @@ module cd_fetch #(
     input             nRESET,
     input             disc_present,
     input             resync,           // a save state's release: forget the bank and the read in flight
+    input             cz,               // the disc is an .mlcd: fr_offset names the sector's file LBA, cd_host.sv
     // cdd_drive
     input      [23:0] req_lba,
     input             req_audio,
@@ -221,7 +222,7 @@ always @(posedge CLK_48M) begin
         end
 
         S_OFF2: begin
-            fr_offset    <= off_a + off_b;          // flba * 2352
+            fr_offset    <= cz ? 32'(flba) : off_a + off_b;    // flba * 2352
             fr_slot      <= ffile == 0 ? 16'd2 : 16'd3;
             fr_bank_slot <= fslot;
             state        <= S_OFF3;

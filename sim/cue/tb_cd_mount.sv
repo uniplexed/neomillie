@@ -25,6 +25,10 @@
 //                                      22 reads, under a second at the real host latency; disc_bin_size unused
 // test_converted_disc                  tools/cd_convert.py's output
 // test_repick_during_mount             cd_mount_req on the clock a command goes out: the new disc, no hang
+// test_mlz_disc                        the single disc as an .mlcd: the same TOC, bin_sectors and the index's offset
+//                                      from its header, disc_cz;
+//                                      every other disc that mounts leaves disc_cz low
+// test_nmz2_refused                    the same file under the magics NMZ2 and NMZ1: disc_cz stays low
 // With +define+NEOGEO_WAIT_COUNTER this bench runs only:
 // test_openfile_times                  8 opens of the BIN, the CUE's between them, the BIN last, and their times
 `include "cd_defs.svh"
@@ -87,8 +91,10 @@ module tb_cd_mount;
     wire  [7:0] path_addr;
     wire [11:0] bank_rd_addr_74;
 
+    wire disc_cz;
+    wire [18:0] disc_cz_ix;
     cd_host chost (
-        .clk_74a(clk74), .CLK_48M(clk48), .rst(1'b0),
+        .clk_74a(clk74), .CLK_48M(clk48), .rst(1'b0), .rs_hold(1'b0), .rs_free(), .cz(disc_cz), .cz_ix(disc_cz_ix),
         .target_dataslot_read(t_read), .target_dataslot_getfile(t_getfile), .target_dataslot_openfile(t_openfile),
         .target_dataslot_write(t_write),
         .target_dataslot_ack(t_ack), .target_dataslot_done(t_done), .target_dataslot_err(t_err),
@@ -98,6 +104,7 @@ module tb_cd_mount;
         .bridge_addr, .bridge_wr, .bridge_wr_data, .bridge_rd, .bridge_rd_data(host_rd_data),
         .mr_req, .mr_kind, .mr_slot, .mr_offset, .mr_len, .mr_bank_slot, .mr_done, .mr_err,
         .fr_req(1'b0), .fr_slot(16'd0), .fr_offset(32'd0), .fr_bridge(32'd0), .fr_len(32'd0), .fr_done(), .fr_err(),
+        .fr_lba(24'd0), .zd_req(), .zd_first(), .zd_done(1'b0), .zd_more(1'b0), .zd_err(1'b0), .zb_sel(1'b0), .zb_addr(12'd0),   // no .mlcd group here
         .bank_rd_addr(12'd0), .bank_rd_q(), .bank_rd_addr_74, .bank_rd_q_74,
         .path_addr, .path_wr, .path_wdata, .path_q
     );
@@ -116,7 +123,7 @@ module tb_cd_mount;
         .mr_req, .mr_kind, .mr_slot, .mr_offset, .mr_len, .mr_bank_slot, .mr_done, .mr_err,
         .path_addr, .path_wr, .path_wdata, .path_q,
         .bank_rd_addr_74, .bank_rd_q_74,
-        .disc_loading, .disc_present, .track_count, .disc_end, .bin_sectors,
+        .disc_loading, .disc_present, .track_count, .disc_end, .bin_sectors, .disc_cz, .disc_cz_ix,
         .CLK_48M(clk48), .toc_rd_track, .toc_rd_entry
     );
 
@@ -236,6 +243,40 @@ module tb_cd_mount;
         compare_golden(golden);
         check_openfile(first, card, bin);
         check_bin_sectors({dir_of(card), bin});
+        check(!dut.disc_cz, "disc_cz for a BIN");
+    endtask
+
+    task automatic test_mlz_disc();
+        int first;
+        realtime took;
+        test = "test_mlz_disc";
+        mount({COMMON, "mlz/disc.cue"}, 100.0, first, took);
+        compare_golden("single.toc");
+        check_openfile(first, {COMMON, "mlz/disc.cue"}, "disc.mlcd");
+        check(dut.disc_cz, "disc_cz low for an .mlcd");
+        check(bin_sectors == 24'(size_of({COMMON, "single/disc.bin"}) / 2352),
+              $sformatf("bin_sectors %0d, the .mlcd holds the single disc's %0d", bin_sectors, size_of({COMMON, "single/disc.bin"}) / 2352));
+        begin
+            int fd = $fopen({COMMON.substr(1, COMMON.len() - 1), "mlz/disc.mlcd"}, "rb");
+            int ix = 0;
+            void'($fseek(fd, 8, 0));
+            repeat (4) ix = ix << 8 | $fgetc(fd);
+            $fclose(fd);
+            check({disc_cz_ix, 11'd0} == 30'(ix), $sformatf("disc_cz_ix %0d, the header says byte %0d", disc_cz_ix, ix));
+        end
+    endtask
+
+    // The magic of the test versions before MLZ: the mount ends with disc_cz low (the file is then sized as a BIN)
+    task automatic test_nmz2_refused();
+        int first;
+        realtime took;
+        test = "test_nmz2_refused";
+        mount({COMMON, "nmz2/disc.cue"}, 100.0, first, took);
+        check(!dut.disc_cz, "disc_cz for a file that starts with NMZ2");
+        mount({COMMON, "nmz1/disc.cue"}, 100.0, first, took);
+        check(!dut.disc_cz, "disc_cz for a file that starts with NMZ1");
+        mount({COMMON, "mlz/disc.cue"}, 100.0, first, took);
+        check(dut.disc_cz, "disc_cz low for the .mlcd mounted after them");
     endtask
 
     // reason: why cd_mount says there is no disc (its reason_t), so that a no disc for another cause fails
@@ -361,6 +402,8 @@ module tb_cd_mount;
             "test_disc_end_from_size_probe":        test_disc_end_from_size_probe();
             "test_converted_disc":                  case_cue(name, {COMMON, "conv/conv/conv.cue"}, "conv.bin", "converted.toc");
             "test_repick_during_mount":             test_repick_during_mount();
+            "test_mlz_disc":                        test_mlz_disc();
+            "test_nmz2_refused":                    test_nmz2_refused();
 `ifdef NEOGEO_WAIT_COUNTER
             "test_openfile_times":                  test_openfile_times();
 `endif
@@ -374,7 +417,7 @@ module tb_cd_mount;
             {COMMON, "single/disc.bin"}, {COMMON, "crlf 'X', 1/Test Disc 'X', 1.bin"}, {COMMON, "pregap/gapless.bin"},
             {COMMON, "malformed/disc.bin"}, {COMMON, "mode1_2048/disc.bin"}, {COMMON, "long/disc.bin"},
             {COMMON, "two_files/disc.bin"}, {COMMON, "two_files/gapless.bin"}, {COMMON, "probe/disc.bin"},
-            {COMMON, "conv/conv/conv.bin"}};
+            {COMMON, "conv/conv/conv.bin"}, {COMMON, "mlz/disc.mlcd"}, {COMMON, "nmz2/disc.mlcd"}, {COMMON, "nmz1/disc.mlcd"}};
         fork host.serve_forever(files); join_none
         repeat (100) @(posedge clk74);
 `ifdef NEOGEO_WAIT_COUNTER
@@ -393,6 +436,8 @@ module tb_cd_mount;
         run("test_disc_end_from_size_probe");
         run("test_converted_disc");
         run("test_repick_during_mount");
+        run("test_mlz_disc");
+        run("test_nmz2_refused");
 `endif
         if (errors != 0) $fatal(1, "%0d failures", errors);
         $display("cue: %0d tests passed", tests);

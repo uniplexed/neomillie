@@ -1,9 +1,10 @@
-# The NeoMillieCD Converter for Windows, macOS and Linux, attached to a release.
+# The NeoMillie Converter, with its Cartridges and Discs tabs, for Windows, macOS and Linux, attached to a release.
 #
 # Runs when a release is published, building that release's tag, or by hand for a release that already exists
 # (Actions, "Converter executables", Run workflow, with its tag), building the branch it is run from unless a ref is
-# given. Each system runs the selftests from source, builds the window with PyInstaller, runs the built program's
-# selftest, and uploads its zip to that release. The zip names do not start with uniplexed.NeoMillieCD_, so the
+# given. Each system runs the two scripts' selftests and the window's (which runs both engines' checks too) from
+# source, builds the window with PyInstaller, runs the built program's selftest, and uploads its zip to that release.
+# The zip names do not start with uniplexed.NeoMillie_ or uniplexed.NeoMillieCD_, so the
 # openFPGA library's updater does not take them for the core.
 name: Converter executables
 
@@ -36,13 +37,13 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            zip: NeoMillieCD-Converter-windows-x64.zip
+            zip: NeoMillie-Converter-windows-x64.zip
           - os: macos-15                    # Apple Silicon; macos-14 was retired on 2026-11-02
-            zip: NeoMillieCD-Converter-macos-arm64.zip
+            zip: NeoMillie-Converter-macos-arm64.zip
           - os: ubuntu-22.04                # the oldest glibc GitHub still offers, so the program runs on older systems
-            zip: NeoMillieCD-Converter-linux-x64.zip
+            zip: NeoMillie-Converter-linux-x64.zip
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90                     # a signing request waits for approval for up to an hour
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -57,66 +58,37 @@ jobs:
         run: |
           python -c "import tkinter"
           python -B tools/cd_convert.py --selftest
+          python -B tools/cart_convert.py --selftest
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a python -B tools/cd_convert_gui.py --selftest
+            xvfb-run -a python -B tools/converter_gui.py --selftest
           else
-            python -B tools/cd_convert_gui.py --selftest
+            python -B tools/converter_gui.py --selftest
           fi
       - name: Build
         run: |
           python -m pip install pyinstaller==6.22.3
-          # tools/cd_convert_gui.spec: a one-file program on Windows and Linux, the .app on macOS, without the parts
-          # of Python and Tcl the converter never loads. NeoMillieCD's icon on the .exe and the .app; a Linux program
-          # file carries none
+          # A one-file program on Windows and Linux; on macOS the .app, which PyInstaller builds as a folder.
+          # Millie's icon on the .exe and the .app; a Linux program file carries none
           case "$RUNNER_OS" in
-            Windows) python -B tools/make_logo.py icon.ico --cd ;;
-            macOS) python -B tools/make_logo.py icon.icns --cd ;;
+            Windows) mode=--onefile; python -B tools/make_logo.py icon.ico; icon=--icon=icon.ico ;;
+            macOS) mode=--onedir; python -B tools/make_logo.py icon.icns; icon=--icon=icon.icns ;;
+            Linux) mode=--onefile; icon= ;;
           esac
-          pyinstaller --noconfirm tools/cd_convert_gui.spec
-      # The Windows program is signed by SignPath Foundation once the repository variable SIGNPATH_ORGANIZATION_ID is set
-      # (README, Code signing policy). The request waits for the maintainer's approval on SignPath, then the signed .exe
-      # replaces the unsigned one in dist before the selftest and the zip.
-      - name: Upload the unsigned Windows program
-        id: unsigned
-        if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: unsigned-windows
-          path: dist/NeoMillieCD Converter.exe
-      - name: Sign the Windows program
-        if: steps.unsigned.outcome == 'success'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'neomillie' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
-          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'converter-windows' }}
-          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 3600
-          output-artifact-directory: dist
-      - name: Check the signature
-        if: steps.unsigned.outcome == 'success'
-        shell: pwsh
-        run: |
-          $s = Get-AuthenticodeSignature 'dist/NeoMillieCD Converter.exe'
-          $s | Format-List Status, SignerCertificate
-          if ($s.Status -ne 'Valid') { throw "not signed: $($s.Status)" }
+          pyinstaller --noconfirm $mode --windowed $icon --name "NeoMillie Converter" --paths tools tools/converter_gui.py
       - name: Selftest of the built program
         run: |
           case "$RUNNER_OS" in
-            Windows) "dist/NeoMillieCD Converter.exe" --selftest ;;
-            macOS) "dist/NeoMillieCD Converter.app/Contents/MacOS/NeoMillieCD Converter" --selftest ;;
-            Linux) xvfb-run -a "dist/NeoMillieCD Converter" --selftest ;;
+            Windows) "dist/NeoMillie Converter.exe" --selftest ;;
+            macOS) "dist/NeoMillie Converter.app/Contents/MacOS/NeoMillie Converter" --selftest ;;
+            Linux) xvfb-run -a "dist/NeoMillie Converter" --selftest ;;
           esac
       - name: Zip, with the licences
         run: |
           # The native libraries inside the program, by name: the licence file covers each one or the step fails
           case "$RUNNER_OS" in
-            Linux) libs=$(pyi-archive_viewer -l -r "dist/NeoMillieCD Converter" | grep -o "'[^'/]*\.so[^'/]*'" | tr -d "'") ;;
-            Windows) libs=$(pyi-archive_viewer -l -r "dist/NeoMillieCD Converter.exe" | grep -o -i "'[^'/\]*\.dll'" | tr -d "'") ;;
-            macOS) libs=$(find "dist/NeoMillieCD Converter.app" -type f \( -name "*.dylib" -o -name Python \) -exec basename {} \;) ;;
+            Linux) libs=$(pyi-archive_viewer -l -r "dist/NeoMillie Converter" | grep -o "'[^'/]*\.so[^'/]*'" | tr -d "'") ;;
+            Windows) libs=$(pyi-archive_viewer -l -r "dist/NeoMillie Converter.exe" | grep -o -i "'[^'/\]*\.dll'" | tr -d "'") ;;
+            macOS) libs=$(find "dist/NeoMillie Converter.app" -type f \( -name "*.dylib" -o -name Python \) -exec basename {} \;) ;;
           esac
           libs=$(echo "$libs" | sort -u)
           python -B tools/third_party_licenses.py dist/THIRD-PARTY-LICENSES.txt "$TAG" "$(git rev-parse HEAD)" $libs
@@ -124,9 +96,9 @@ jobs:
           cd dist
           if [ "$RUNNER_OS" = macOS ]; then
             # ditto keeps the bundle's links and signature, which a plain zip would break
-            ditto -c -k --keepParent "NeoMillieCD Converter.app" "../${{ matrix.zip }}"
+            ditto -c -k --keepParent "NeoMillie Converter.app" "../${{ matrix.zip }}"
           else
-            python -m zipfile -c "../${{ matrix.zip }}" NeoMillieCD\ Converter*
+            python -m zipfile -c "../${{ matrix.zip }}" NeoMillie\ Converter*
           fi
           python -c "import sys, zipfile; z = zipfile.ZipFile(sys.argv[1], 'a', zipfile.ZIP_DEFLATED); [z.write(f) for f in sys.argv[2:]]; z.close()" "../${{ matrix.zip }}" LICENSE.txt THIRD-PARTY-LICENSES.txt
           python -m zipfile -l "../${{ matrix.zip }}" > ../contents.txt
@@ -146,22 +118,25 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.8'
-      - name: Selftest with the oldest Python the script supports
-        run: python -B tools/cd_convert.py --selftest
+      - name: Selftest with the oldest Python the scripts support
+        run: |
+          python -B tools/cd_convert.py --selftest
+          python -B tools/cart_convert.py --selftest
       - name: Zip
         run: |
           cp LICENSE tools/LICENSE.txt
           cd tools
-          python -m zipfile -c ../NeoMillieCD-Converter-python.zip cd_convert.py cd_convert_gui.py make_logo.py make_icon.py cdconv LICENSE.txt
+          python -m zipfile -c ../NeoMillie-Converter-python.zip cd_convert.py cart_convert.py converter_gui.py converter_selftest.py make_logo.py make_icon.py cdconv cartconv LICENSE.txt
           rm LICENSE.txt
           cd ..
-          python -m zipfile -l NeoMillieCD-Converter-python.zip
+          python -m zipfile -l NeoMillie-Converter-python.zip
       - name: Selftest of the zip, unpacked on its own
         run: |
           mkdir "$RUNNER_TEMP/z"
           cd "$RUNNER_TEMP/z"
-          python -m zipfile -e "$GITHUB_WORKSPACE/NeoMillieCD-Converter-python.zip" .
+          python -m zipfile -e "$GITHUB_WORKSPACE/NeoMillie-Converter-python.zip" .
           python -B cd_convert.py --selftest
-          xvfb-run -a python -B cd_convert_gui.py --selftest
+          python -B cart_convert.py --selftest
+          xvfb-run -a python -B converter_gui.py --selftest
       - name: Upload to the release
-        run: gh release upload "$TAG" NeoMillieCD-Converter-python.zip --clobber
+        run: gh release upload "$TAG" NeoMillie-Converter-python.zip --clobber

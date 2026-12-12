@@ -45,7 +45,7 @@ Everything else from NeoGeo_MiSTer is compiled unmodified from the submodule. In
 
 | File here | From | What changed |
 |---|---|---|
-| `rtl/top/neogeo_pocket.sv` | `neogeo.sv` | MiSTer's framework replaced by the Pocket layer: loader, memory mux, video, audio, menu. Adds the 68K clock choices, Fast Loading and the save state hooks; chips a build cannot use are left out |
+| `rtl/top/neogeo_pocket.sv` | `neogeo.sv` | MiSTer's framework replaced by the Pocket layer: loader, memory mux, video, audio, menu. Adds the 68K clock choices, Fast Loading and the save state hooks; chips a build cannot use are left out, and so is the CD build's `Z80RAM`, which its Z80 never reads |
 | `rtl/cd/cd.sv`, `rtl/cd/lc8951.v` | the CD board model | No read bank flip while a DMA runs; sector pacing for Fast Loading; observation ports for the wait counter |
 | `rtl/pocket/neo_sma_pocket.sv` | `neo_sma.sv` | The bank port's write data is registered, for timing; `sim/sma` compares both |
 | `rtl/jt12/*` | jt12, through NeoGeo_MiSTer | The ports in the table above |
@@ -66,8 +66,8 @@ is listed file by file in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 | Area | Files |
 |---|---|
 | Pocket layer | `rtl/pocket/`: loader and settings, memory mux, PSRAM, SRAM and SDRAM control, clocks, video and audio out, BIOS model |
-| CD drive without an ARM | `rtl/cd/`: `cd_mount.sv` (CUE and TOC), `cd_host.sv`, `cd_fetch.sv` (read ahead), `cd_ring.sv` and `cd_ring_wr.sv` (Fast Loading) |
-| Save states | `rtl/ss/` and `tools/ss_gen.py`, which builds the netlist with scan chains. `ss_lz.sv` is a compression trial that no build instantiates |
+| CD drive without an ARM | `rtl/cd/`: `cd_mount.sv` (CUE and TOC), `cd_host.sv`, `cd_fetch.sv` (read ahead), `cd_ring.sv` and `cd_ring_wr.sv` (Fast Loading), `cd_pick.sv` (which of the two serves a sector), `millielz_audio.sv` (audio of compressed `.mlcd` discs, decoded in `cd_host.sv`), `cd_mlz.sv` (their data groups). This reader of `.mlcd` files is made to the CD core's measure and shares its buffers, its ring and its decompressor; MillieLZ's `millielz_cd_apf.sv` is the reference design and is not used here |
+| Save states | `rtl/ss/` and `tools/ss_gen.py`, which builds the netlist with scan chains. `rtl/millielz/millielz.sv` is the CD core's LZMA engine (raw LZMA1, 4 KB dictionary); it clears its tables after reset, so its stream depends only on the data, `tools/millielz_model.py` gives it byte for byte, and `tools/check_ss_lz.py` checks a save against that model and Python's `lzma`. `rtl/cd/cd_ss_mlz.sv` compresses the CD core's save state with it: it sits between the Pocket and an unchanged `ss_engine.sv` and stages the blob in free SDRAM. `core_top.v` instantiates it only with `NEOGEO_CD`; the cartridge core compiles the same text as before |
 | Hardware tests | `rtl/test/`: memory test, 68K wait counter, save state probe |
 | Tools | `tools/`: build and packaging, simulation, disc converter (`cdconv/`), game list, generated pictures and diagrams |
 | Test benches | `sim/` |

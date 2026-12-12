@@ -1,5 +1,5 @@
 # sim/ssapf: sim/sslock's core, bench and netlist (build/ss/v5), a second netlist beside it, and the save state engine
-# on each; see tb_ssapf.sv. Generated first: tools/ss_netlist_cart.sh.
+# on each; see tb_ssapf.sv. Generated first: tools/ss_netlist_cart.sh (docs/2026-11-17-save-states-assessment.md, section 12).
 +define+SSXFER
 +define+SSAPF
 +define+SS_PEER=$root.tb_ssapf.top.dut.neogeo.shadow
@@ -33,6 +33,10 @@ upstream/core-template/src/fpga/core/core_bridge_cmd.v
 rtl/top/core_top.v
 rtl/top/neogeo_pocket.sv
 rtl/pocket/apf_loader.sv
+rtl/pocket/cart_file.sv
+rtl/pocket/load_bar.sv
+rtl/millielz/millielz.sv
+rtl/millielz/millielz_apf.sv
 rtl/pocket/video_out.sv
 rtl/pocket/audio_i2s.sv
 rtl/pocket/pocket_mem_mux.sv

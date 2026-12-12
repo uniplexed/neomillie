@@ -33,11 +33,15 @@ rtl/pocket/sdram_ctrl.sv
 rtl/pocket/cram_ctrl.sv
 rtl/test/wait_counter.sv
 rtl/cd/cdd_drive.sv
+rtl/millielz/millielz_audio.sv
 rtl/cd/cd_host.sv
 rtl/cd/cd_mount.sv
 rtl/cd/cd_fetch.sv
 rtl/cd/cd_ring.sv
+rtl/cd/cd_pick.sv
 rtl/cd/cd_ring_wr.sv
+rtl/millielz/millielz.sv
+rtl/cd/cd_mlz.sv
 rtl/pocket/bios_model.sv
 rtl/pocket/sram_port.sv
 rtl/cd/cd.sv

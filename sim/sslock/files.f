@@ -1,6 +1,6 @@
 # The whole core twice: sim/top's sources and bench, and the save state netlist of neogeo_pocket beside it.
 # Generated first (build/ is not in git):
-#   tools/ss_gen.py for T80pa (--plain) and for neogeo_pocket:
+#   tools/ss_gen.py for T80pa (--plain) and for neogeo_pocket, as in docs/2026-11-17-save-states-assessment.md:
 #   build/ss/T80pa_vqm.v (the real Z80, in place of sim/top/t80pa_model.sv) and build/ss/v3/neogeo_pocket_ss.v
 #   python tools/ss_shim.py shadow build/ss_work/neogeo_pocket neogeo_pocket CLK_48M build/ss/v3/neogeo_pocket_shadow.sv
 +define+SSLOCK
@@ -33,6 +33,10 @@ upstream/core-template/src/fpga/core/core_bridge_cmd.v
 rtl/top/core_top.v
 rtl/top/neogeo_pocket.sv
 rtl/pocket/apf_loader.sv
+rtl/pocket/cart_file.sv
+rtl/pocket/load_bar.sv
+rtl/millielz/millielz.sv
+rtl/millielz/millielz_apf.sv
 rtl/pocket/video_out.sv
 rtl/pocket/audio_i2s.sv
 rtl/pocket/pocket_mem_mux.sv

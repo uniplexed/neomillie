@@ -16,9 +16,12 @@ set_global_assignment -name VERILOG_FILE ../../upstream/NeoGeo_MiSTer/rtl/cd/cdd
 # cd_fetch.sv, added by the tasks that create them
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cdd_drive.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pocket/sram_port.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/millielz/millielz_audio.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_host.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_mount.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_fetch.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_ring.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_pick.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_ring_wr.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_mlz.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/pocket/bios_model.sv

@@ -10,12 +10,19 @@
 // a sector of a file (req_file, req_file_lba) with a toggle of req_valid; this streams it from the ring to cd_sys as
 // cd_fetch does and toggles req_done.
 //
-// Chunks: a tag each, {valid, pending, file, flba0}, flba0 the file position of its first sector. After a flush the
+// Chunks: a tag each, {valid, pending, file, flba0}, flba0 the file position of its first sector; file and flba0 follow
+// from head and the next fill's position, see Tags below. After a flush the
 // chunks hold ring_lba, ring_lba + 16, ... in order, chunk k sector s at ring_lba + 16k + s (+ 256m once the ring has
 // wrapped), so a request has one candidate chunk, d[7:4] for d = lba - ring_lba, and its tag says whether it is there.
 // A request inside a valid chunk streams from word 0x0200000 + chunk * 18816 + (lba - flba0) * 1176; inside the pending
 // chunk it waits for its read; anywhere else every tag drops (a flush) and chunk 0 is read from the requested sector.
 // A position below the disc, a position at or past file_bytes, or no disc: fetch_err with no read.
+//
+// An .mlcd (cz) stores the data track in groups of 16 sectors, which cd_host reads whole by their first sector, fr_lba
+// (cd_host.sv, cd_mlz.sv). So a flush then reads chunk 0 from the multiple of 16 at or below the requested sector, and
+// every chunk is a group. The byte offsets and the bound on the filling stay those of the requested sector, up to 15
+// sectors on: the filling may stop one chunk early, and a request there flushes. A fill past the data track reads bytes
+// no data request can name.
 //
 // Filling: while no request waits and no read is in flight, the chunk after the newest (head + 1) is read with the next
 // 16 sectors if it is free, once every sector of it is more than FREE sectors behind the last request (so the BIOS's
@@ -52,6 +59,7 @@ module cd_ring #(
     input             disc_present,
     input             resync,           // a save state's release: forget the ring and the read in flight, see cd_fetch.sv
     input      [31:0] file_bytes,       // the data file's size: no read past it
+    input             cz,               // the disc is an .mlcd: chunks start on a multiple of 16 sectors
     // cdd_drive
     input      [23:0] req_lba,
     input             req_audio,
@@ -65,6 +73,7 @@ module cd_ring #(
     output reg [31:0] fr_offset = 0,
     output reg [31:0] fr_bridge = 0,
     output reg [31:0] fr_len = 0,
+    output     [23:0] fr_lba,           // the chunk's first sector: what cd_host reads of an .mlcd, a group
     input             fr_done,
     input             fr_err,
     // pocket_mem_mux's ring read client
@@ -99,13 +108,10 @@ typedef enum logic [3:0] {
 state_t state = S_IDLE;
 
 // ---- Tags ----
+// Only valid and pending are stored. Every read after a flush is the chunk after head with nxt_lba, so chunk k holds
+// nxt_lba - 16 * (1 + (head - k) mod 16), and every chunk read since the flush is of fill_file; a chunk not read since
+// the flush is neither valid nor pending
 reg [15:0] valid = 0, pending = 0;
-reg  [6:0] tag_file [0:15];
-reg [23:0] tag_lba  [0:15];
-initial for (int n = 0; n < 16; n++) begin
-    tag_file[n] = 0;
-    tag_lba[n]  = 0;
-end
 reg  [3:0] head = 0;                // the newest chunk
 reg [23:0] ring_lba = 0;            // chunk 0's first sector at the last flush
 reg [23:0] last_lba = 0;            // the last request
@@ -131,11 +137,14 @@ reg [31:0] off_a = 0, off_b = 0, cur_off = 0;
 // ---- Lookups, registered, every clock: the request's candidate chunk, and whether head + 1 is free ----
 wire [24:0] d = {1'b0, cur_lba} - {1'b0, ring_lba};
 wire  [3:0] dc = d[7:4];
-wire        tag_ok = !d[24] && tag_file[dc] == cur_file && tag_lba[dc] == cur_lba - 24'(d[3:0]);
+wire  [3:0] age = head - dc;        // chunks from dc to head
+wire        tag_ok = !d[24] && fill_file == cur_file && nxt_lba - {16'd0, age, 4'd0} - 24'd16 == cur_lba - 24'(d[3:0]);
 wire  [3:0] nc = head + 1'd1;
-wire [24:0] behind = {1'b0, last_lba} - {1'b0, tag_lba[nc]};
+wire [24:0] behind = {1'b0, last_lba} - {1'b0, nxt_lba - 24'd256};   // chunk nc's first sector, if it holds one
 reg         hv = 0, hp = 0, nc_free = 0;
 reg   [7:0] hit_sector = 0;         // {chunk, sector in it}: the ring's sector
+
+assign fr_lba = flba;
 
 wire disc_ok     = disc_present;
 wire req_pending = req_valid != req_done;
@@ -240,11 +249,11 @@ always @(posedge CLK_48M) begin
                     state <= S_WAIT_F;
                 end
                 else begin
-                    valid    <= 0;          // flush; chunk 0 from here
-                    ring_lba <= cur_lba;
+                    valid    <= 0;          // flush; chunk 0 from here, or from its group's first sector
+                    ring_lba <= {cur_lba[23:4], cz ? 4'd0 : cur_lba[3:0]};
                     fchunk   <= 0;
                     ffile    <= cur_file;
-                    flba     <= cur_lba;
+                    flba     <= {cur_lba[23:4], cz ? 4'd0 : cur_lba[3:0]};
                     foff     <= cur_off;
                     ffill    <= 0;
                     mine     <= 1;
@@ -255,8 +264,6 @@ always @(posedge CLK_48M) begin
         // ---- A host read of (ffile, flba) into fchunk ----
         S_OFF1: begin
             valid[fchunk]    <= 0;
-            tag_file[fchunk] <= ffile;
-            tag_lba[fchunk]  <= flba;
             fr_offset        <= foff;
             fr_slot          <= ffile == 0 ? 16'd2 : 16'd3;
             fr_bridge        <= 32'h7400_0000 + 32'(fchunk) * CHUNK_BYTES;
@@ -366,8 +373,10 @@ always @(posedge CLK_48M) begin
         if (fbusy) fabandon <= 1;
     end
 
-    // A save state's release: the ring is not in the state, nor is cd_host. fr_req stays: cd_fetch lines the pair up
+    // A save state's release: the ring is not in the state, nor is cd_host. fr_req stays, on S_OFF3's clock too: cd_fetch
+    // lines the pair up with this clock's value
     if (resync) begin
+        fr_req   <= fr_req;
         valid    <= 0;
         pending  <= 0;
         fill_on  <= 0;
@@ -418,7 +427,7 @@ always @(posedge CLK_48M) begin
     end
     if (fbusy && fr_done == fr_req) begin
         if (fr_err) n_err <= n_err + 1'd1;
-        else if (!fabandon && disc_ok) vend <= tag_lba[fchunk] + 24'd16;
+        else if (!fabandon && disc_ok) vend <= flba + 24'd16;
     end
 end
 

@@ -156,6 +156,7 @@ module pocket_mem_mux #(
     input      [15:0] DMA_DATA_OUT,
     input             DMA_RUNNING,
     output            DMA_SDRAM_BUSY,
+    output            FILL_BUSY,        // the CD build's memory fill runs: the top holds the console in reset
 
     input      [24:0] adpcma_addr,
     output reg  [7:0] adpcma_dout = 0,
@@ -234,7 +235,7 @@ module pocket_mem_mux #(
     output            cram1_lb_n,
 
     // Save states: nothing in flight between the mux, its controllers and its clients, so the console can freeze on
-    // this clock. Unused, and removed, in a build without them.
+    // this clock (docs/2026-11-17-save-states-assessment.md, section 12). Unused, and removed, in a build without them.
     output            ss_idle,
     // The save state engine's way to external memory while the console is frozen, as the mux's own flops hold: the
     // CRAMs' controllers taken straight, the SDRAM and the SRAM as one more client (CD build). ss_bk_chip: 0 CRAM0,
@@ -374,11 +375,19 @@ wire [15:0] dl_head_data = dl_head[15:0];
 
 wire dl_c0 = dl_valid && dl_head_chip == CHIP_C0;
 
-// The CD's 68K work RAM starts as 0xAA, not 0, as Main_MiSTer fills it (Double Dragon reads it before writing). A sweep of
-// 128 KB once per load of the core. It starts with the loader's first word, so CRAM0 is up, and ends long before the 68K runs.
-reg  [16:0] wfill = 0;
+// The CD build's RAMs, once per load of the core, from the loader's first word (so the chips are up): PROG RAM (2 MB of
+// CRAM0), PCM RAM (1 MB of CRAM1) and sprite RAM (4 MB of SDRAM) to 0, so that what a game never wrote is not what the
+// last core left there, which a save state carries and cannot compress. The 68K work RAM within PROG RAM, bytes
+// 0x100000 to 0x11FFFF, starts as 0xAA, as Main_MiSTer fills it (Double Dragon reads it before writing). FILL_BUSY holds
+// the console in reset until the three are done. FIX RAM (SRAM) is left as it is.
+reg  [20:0] wfill = 0;          // CRAM0 words, bit 20 done
+reg  [19:0] c1fill = 0;         // CRAM1 words, bit 19 done
+reg  [21:0] sdfill = 0;         // SDRAM words, bit 21 done
 reg         wfill_on = 0;
-wire        want_wfill = CD_BUILD & wfill_on & ~wfill[16];
+wire        want_wfill  = CD_BUILD & wfill_on & ~wfill[20];
+wire        want_c1fill = CD_BUILD & wfill_on & ~c1fill[19];
+wire        want_sdfill = CD_BUILD & wfill_on & ~sdfill[21];
+assign FILL_BUSY = want_wfill | want_c1fill | want_sdfill;
 wire dl_c1 = dl_valid && dl_head_chip == CHIP_C1;
 wire dl_sd = dl_valid && dl_head_chip == CHIP_SD;
 
@@ -663,7 +672,7 @@ wire dma_busy_next =
     m68k_pend | cd_wq_valid | tr_fix_pend | tr_spr_pend |
     req_68k | (cd_wr_edge & ~cd_wq_full) | (CD_BUILD & req_tr_rd) |
     (c0_free ? dl_c0 | want_wfill | (want_sv ? bk_we : ROM_SRAM & bk_wr_pend) : c0_we | c0_owner == C0_68K) |
-    (c1_free ? dl_c1 : c1_we) |
+    (c1_free ? dl_c1 | want_c1fill : c1_we) |
     ((spr_rd_run | spr_wr_run) & ~sd_done) |
     (fx_run & ~(FX_USED & fx_done) & fx_owner != FX_VIDEO);
 reg dma_busy = 0;
@@ -834,8 +843,8 @@ always @(posedge CLK) begin
             c0_req   <= 1;
             c0_we    <= 1;
             c0_owner <= C0_LOADER;
-            c0_addr  <= {7'b0001_000, wfill[15:0]};
-            c0_wdata <= 16'hAAAA;
+            c0_addr  <= {3'b000, wfill[19:0]};
+            c0_wdata <= wfill[19:16] == 4'b1000 ? 16'hAAAA : 16'h0000;
             wfill    <= wfill + 1'd1;
         end
         else if (want_sv) begin
@@ -916,6 +925,14 @@ always @(posedge CLK) begin
             c1_wdata <= dl_head_data;
             dl_rp    <= dl_rp + 1'd1;
         end
+        else if (want_c1fill) begin
+            c1_req   <= 1;
+            c1_we    <= 1;
+            c1_owner <= C1_LOADER;
+            c1_addr  <= {4'b0000, c1fill[18:0]};
+            c1_wdata <= 16'h0000;
+            c1fill   <= c1fill + 1'd1;
+        end
         else if (CD_BUILD && cd_wq_c1) begin
             c1_req   <= 1;
             c1_we    <= 1;
@@ -990,6 +1007,13 @@ always @(posedge CLK) begin
             sd_din  <= dl_head_data;
             sd_bs   <= 2'b11;
             dl_rp   <= dl_rp + 1'd1;
+        end
+        else if (want_sdfill) begin
+            sd_wr   <= 1;
+            sd_addr <= {4'b0000, sdfill[20:0]};
+            sd_din  <= 16'h0000;
+            sd_bs   <= 2'b11;
+            sdfill  <= sdfill + 1'd1;
         end
         else if (CD_BUILD && cd_wq_sd) begin
             spr_wr_run <= 1;

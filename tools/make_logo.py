@@ -9,7 +9,7 @@
 
 Millie's pixels from make_icon.py, in her colours, with a line drawn around her: outside the drawing stays
 transparent, so the logo reads on a light or a dark page. An .svg is the logo; a .png (256 pixels), an .ico
-(16, 32, 48 and 256 pixels) or an .icns (128, 256 and 512 pixels) is the disc converter's icon, its pixels
+(16, 32, 48 and 256 pixels) or an .icns (128, 256 and 512 pixels) is the converter's icon, its pixels
 scaled by a whole number and centred, or sampled below 36 pixels. Every image is a PNG, which Windows and macOS
 take inside an .ico and an .icns.
 """

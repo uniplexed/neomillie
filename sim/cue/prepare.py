@@ -49,6 +49,20 @@ make("iso", "--iso2048")
 make("missing", "--missing-bin")
 make("probe", "--data-sectors", "300")
 
+# The single disc as an .mlcd (tools/disc_lz_measure.py), its CUE naming disc.mlcd, and no BIN beside it
+d = make("mlz")
+sys.path.insert(0, str(ROOT / "tools"))
+import disc_lz_measure  # noqa: E402
+disc_lz_measure.mlcd_convert(str(d / "disc.cue"), str(d))
+(d / "disc.bin").unlink()
+(d / "gapless.bin").unlink()
+
+# The same file under the magic of the test versions before it, NMZ2 and NMZ1: not an .mlcd to the core
+for old in (b"NMZ2", b"NMZ1"):
+    o = common / old.decode().lower()
+    shutil.copytree(d, o, dirs_exist_ok=True)
+    (o / "disc.mlcd").write_bytes(old + (d / "disc.mlcd").read_bytes()[4:])
+
 # Its last line ends with the file, right after the INDEX
 d = make("pregap")
 write_cue(d / "pregap.cue", cue(['FILE "gapless.bin" BINARY',

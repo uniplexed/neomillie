@@ -105,9 +105,16 @@ module tb_pocket_mem_mux;
     bridge_bfm bbfm (.clk(clk74), .bridge_addr(bridge_addr), .bridge_wr(bridge_wr), .bridge_wr_data(bridge_wr_data),
                      .bridge_rd(bridge_rd), .bridge_rd_data(32'd0));
 
+    // cd_mlz's writer, idle but in test_ring_writes_saturated
+    logic        zw_req = 0;
+    logic [18:0] zw_word = 0;
+    logic [15:0] zw_data = 0;
+    wire         zw_done;
+
     cd_ring_wr ring_wr (
-        .clk_74a(clk74), .bridge_wr(bridge_wr), .bridge_addr(bridge_addr), .bridge_wr_data(bridge_wr_data),
-        .CLK_96M(clk), .rw_valid(rw_valid), .rw_word(rw_word), .rw_data(rw_data), .rw_take(rw_take)
+        .flush(1'b0), .clk_74a(clk74), .bridge_wr(bridge_wr), .bridge_addr(bridge_addr), .bridge_wr_data(bridge_wr_data),
+        .CLK_96M(clk), .rw_valid(rw_valid), .rw_word(rw_word), .rw_data(rw_data), .rw_take(rw_take),
+        .zw_req(zw_req), .zw_word(zw_word), .zw_data(zw_data), .zw_done(zw_done)
     );
 
     // The save state engine's port, idle but in test_ss_bulk
@@ -190,9 +197,9 @@ module tb_pocket_mem_mux;
         .a(s_a), .dq(s_dq), .oe_n(s_oe), .we_n(s_we), .ub_n(s_ub), .lb_n(s_lb), .fpga_dq_oe(u_fix.dq_oe), .cut_write_ok(1'b0)
     );
 
-    // Watchdog: the whole bench takes about 25 ms of simulated time
+    // Watchdog: the whole bench takes about 200 ms of simulated time, most of it the CD build's RAM fill
     initial begin
-        #100_000_000;
+        #1_000_000_000;
         $fatal(1, "timeout");
     end
 
@@ -410,12 +417,24 @@ module tb_pocket_mem_mux;
         dl(8'd4, 27'h1000, 16'h5A5A);           // DL_EN low
         tick(60);
         DL_EN = 1;
-        // The CD build's work RAM fill, begun by the first word: 64K words, one of them the index 6 route above
-        while (!dut.wfill[16]) tick;
+        // The CD build's RAM fill, begun by the first word: PROG RAM (1M words of CRAM0, the work RAM 0xAA, the rest 0),
+        // PCM RAM (512K words of CRAM1) and sprite RAM (2M words of SDRAM) to 0, over the routes above that land there
+        check(dut.FILL_BUSY, "no RAM fill after the first loader word");
+        while (dut.FILL_BUSY) tick;
+        $display("RAM fill done at %0t", $time);
         tick(40);
         check(c0_read('h100000) == 16'hAAAA && c0_read('h101238) == 16'hAAAA && c0_read('h11FFFE) == 16'hAAAA, "work RAM not filled");
-        check(c0_read('h0FFFFE) == 16'hDEAD && c0_read('h120000) == 16'hDEAD, "the fill ran past the work RAM");
-        n_c0 += 65536 - 1;
+        check(c0_read('h000000) == 0 && c0_read('h012344) == 0 && c0_read('h081236) == 0 && c0_read('h0FFFFE) == 0
+              && c0_read('h120000) == 0 && c0_read('h1FFFFE) == 0, "PROG RAM not cleared");
+        check(c0_read('h312344) != 0 && c0_read('h200000) == 16'hDEAD, "the CRAM0 fill ran past PROG RAM");
+        check(c1_read('h000000) == 0 && c1_read('h001230) == 0 && c1_read('h081232) == 0 && c1_read('h0FFFFE) == 0,
+              "PCM RAM not cleared");
+        check(c1_read('h100000) == 16'hDEAD && c1_read('hF81234) != 0, "the CRAM1 fill ran past PCM RAM");
+        check(sd_read('h000000) == 0 && sd_read('h123456) == 0 && sd_read('h3FFFFE) == 0, "sprite RAM not cleared");
+        check(sd_read('h400000) == 16'hDEAD && sd_read('h2345678) != 0, "the SDRAM fill ran past sprite RAM");
+        n_c0 = (1 << 20) + 7;       // the routes past PROG RAM
+        n_c1 = (1 << 19) + 1;
+        n_sd = (1 << 21) + 1;
         check(mem_c0.mem.size() == n_c0, $sformatf("CRAM0 holds %0d words, expected %0d", mem_c0.mem.size(), n_c0));
         check(mem_c1.mem.size() == n_c1, $sformatf("CRAM1 holds %0d words, expected %0d", mem_c1.mem.size(), n_c1));
         check(mem_sd.mem.size() == n_sd, $sformatf("SDRAM holds %0d words, expected %0d", mem_sd.mem.size(), n_sd));
@@ -2228,6 +2247,69 @@ module tb_pocket_mem_mux;
         $display("test_spr_margin_with_ring done");
     endtask
 
+    // The group decoder's writes as fast as cd_ring_wr takes them (the next word on the CLK_48M edge after zw_done),
+    // 20,000 words, with the sprite at full rate, a SPR DMA and ring reads beside them
+    task automatic test_ring_writes_saturated();
+        localparam int SPR_BASE = 'h40000 * 2, N = 20000, FIRST = 4096;
+        int n0 = rw_takes, reads = 0, lat_worst = 0;
+        longint t0, t1;
+        bit wr_over = 0;
+        nRESET = 1;
+        fill_memories();
+        period = PERIOD_AES;
+        tick;
+        foreach (lat_max[c]) begin lat_max[c] = 0; lat_sum[c] = 0; served[c] = 0; missed[c] = 0; end
+        video_enforced = 1;
+        SYSTEM_CDx = 1;
+        CD_BANK_SPR = 2'd3;
+        stop = 0;
+        spr_to_head_max = 0;
+        spr_stale_reads = 0;
+        fork
+            sprite_client(1 << 30);
+            fork
+                begin
+                    t0 = cyc;
+                    for (int i = 0; i < N; i++) begin
+                        @(posedge clk48);
+                        while (zw_done !== zw_req) @(posedge clk48);
+                        #1 zw_word = 19'(FIRST + i);
+                        zw_data = hash(603, i);
+                        zw_req = ~zw_req;
+                    end
+                    while (zw_done !== zw_req) @(posedge clk48);
+                    t1 = cyc;
+                    wr_over = 1;
+                end
+                while (!wr_over) dma_stream(W_SPR, 200, SPR_BASE);
+                while (!wr_over) begin
+                    logic [63:0] q;
+                    int lat;
+                    ring_read(RING_WORD + 25'($urandom_range(31) * 4), q, lat);
+                    if (lat > lat_worst) lat_worst = lat;
+                    reads++;
+                    tick($urandom_range(40));
+                end
+            join
+        join_any
+        disable fork;
+        PCK1 = 1;
+        tick(40);
+        $display("ring writes saturated: %0d words in %0d clocks (%0d words a ms); sprite worst %0d clk, missed %0d; SPR write to queue head at worst %0d (read at %0d), %0d stale; %0d ring reads, worst %0d",
+                 N, t1 - t0, N * 96000 / (t1 - t0), lat_max[SPR], missed[SPR], spr_to_head_max, WR_TO_RD, spr_stale_reads, reads, lat_worst);
+        check(rw_takes - n0 == N, $sformatf("%0d SDRAM writes for %0d words", rw_takes - n0, N));
+        for (int i = 0; i < N; i++)
+            check(sd_read((int'(RING_WORD) + FIRST + i) * 2) == hash(603, i), $sformatf("saturated word %0d", i));
+        check(missed[SPR] == 0, $sformatf("saturated: %0d sprite misses", missed[SPR]));
+        check(served[SPR] > 300, $sformatf("saturated: only %0d sprite fetches", served[SPR]));
+        check(spr_to_head_max < WR_TO_RD && spr_stale_reads == 0, "saturated: a SPR write can be overtaken by a read");
+        check(reads > 100 && lat_worst <= 200, $sformatf("saturated: %0d ring reads, worst %0d", reads, lat_worst));
+        CD_BANK_SPR = 2'd0;
+        SYSTEM_CDx = 0;
+        stop = 0;
+        $display("test_ring_writes_saturated done");
+    endtask
+
     initial begin
         tick(8);
         mem_init = 0;
@@ -2271,6 +2353,7 @@ module tb_pocket_mem_mux;
         test_ring_read_burst();
         test_ring_with_sprites();
         test_spr_margin_with_ring();
+        test_ring_writes_saturated();
 
         // Every toggle became one refresh
         while (dut.rfsh_since < 16) tick;

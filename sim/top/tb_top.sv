@@ -566,7 +566,11 @@ module tb_top;
     endtask
 
     task automatic load_all();
+`ifdef TOP_MLZ
+        int f = $fopen("loads_rest.hex", "r");      // the game's five windows come from slot 0, as an .mlz
+`else
         int f = $fopen("loads.hex", "r");
+`endif
         logic [31:0] a, d;
         int n = 0;
         if (f == 0) $fatal(1, "no loads.hex");
@@ -644,6 +648,67 @@ module tb_top;
     endfunction
 
     // ---- Tests ----
+    // bridge_rd_data answers with the word of the read before: read twice
+    task automatic target_reg(input logic [7:0] a, output logic [31:0] v);
+        bfm.read32(32'hF800_1000 | a, v);
+        bfm.read32(32'hF800_1000 | a, v);
+    endtask
+
+    // cart_file asks for the first 64 bytes of slot 0, which holds a game JSON here: answered as the host does, then
+    // the core starts with the Darksoft slots as loaded. "Ready to run" waits for its answer ahead of that command.
+    task automatic serve_slot0_header();
+        logic [31:0] v;
+        forever begin
+            target_reg(8'h00, v);
+            if (v == 32'h636D_0140) bfm.write32(32'hF800_1000, 32'h6F6B_0000);
+            if (v == 32'h636D_0180) break;
+        end
+        target_reg(8'h20, v);
+        check(v == 0, $sformatf("slot 0 header read of slot %x", v));
+        target_reg(8'h28, v);
+        check(v == 32'h8000_0000, $sformatf("slot 0 header read to bridge address %x", v));
+        target_reg(8'h2C, v);
+        check(v == 1024, $sformatf("slot 0 header read of %0d bytes", v));
+        bfm.write32(32'hF800_1000, 32'h6275_0000);
+        for (int i = 0; i < 16; i++) bfm.write32(32'h8000_0000 + 32'(4 * i), 32'h7B22_6461);
+        bfm.write32(32'hF800_1000, 32'h6F6B_0000);
+    endtask
+
+    // Slot 0 holds g.mlz (made by prepare.py from the same ROMs): every read cart_file makes is answered from the file, through
+    // the bridge, until it has all five windows. A read past the end of the file answers err 2, as the host does.
+    task automatic serve_slot0_file();
+        logic [31:0] v, off, br, len, w;
+        int fd = $fopen("g.mlz", "rb");
+        int size, n = 0;
+        if (fd == 0) $fatal(1, "no g.mlz");
+        void'($fseek(fd, 0, 2));
+        size = $ftell(fd);
+        forever begin
+            target_reg(8'h00, v);
+            if (v == 32'h636D_0140) bfm.write32(32'hF800_1000, 32'h6F6B_0000);
+            if (v == 32'h636D_0180) begin
+                target_reg(8'h24, off);
+                target_reg(8'h28, br);
+                target_reg(8'h2C, len);
+                n++;
+                bfm.write32(32'hF800_1000, 32'h6275_0000);
+                if (64'(off) + 64'(len) > 64'(size)) bfm.write32(32'hF800_1000, 32'h6F6B_0002);
+                else begin
+                    void'($fseek(fd, off, 0));
+                    for (int i = 0; i < int'(len); i += 4) begin
+                        void'($fread(w, fd));
+                        bfm.write32(br + 32'(i), w);
+                    end
+                    bfm.write32(32'hF800_1000, 32'h6F6B_0000);
+                end
+            end
+            if (dut.cart.stage == 4'd8) break;
+            if (dut.cart.stage == 4'd9) $fatal(1, "cart_file refused g.mlz after %0d reads", n);
+        end
+        $fclose(fd);
+        $display("slot 0 served %0d reads of g.mlz", n);
+    endtask
+
     task automatic test_power_up();
         test = "test_power_up";
         wait (dut.status_setup_done);
@@ -658,7 +723,17 @@ module tb_top;
         host_cmd(16'h008F);
         host_cmd(16'h0090, 32'd0, 32'h2026_1101, 32'h0312_3456);
         host_cmd(16'h0011);
+`ifdef TOP_MLZ
+        serve_slot0_file();
+        // The bar, from the APF pins: whole frames of 320 x 224, its first pixel filled and black around it
+        check(frames > 3 && last_w == 320 && last_lines == 224, $sformatf("the bar's picture: %0d frames, %0d x %0d", frames, last_w, last_lines));
+        check(fb[111][60] == 24'hFFFFFF && fb[111][59] == 0 && fb[108][100] == 0, $sformatf("the bar: %06x after %06x", fb[111][60], fb[111][59]));
+        check(dut.bar_on, "the bar went before the release");
+        wait_release(900.0);                    // the 2 MB of P come out of the decoder at 12 MB/s
+`else
+        serve_slot0_header();
         wait_release(300.0);
+`endif
         check(releases == 1, $sformatf("%0d releases of reset", releases));
         wait_mbox(16'h0001, 10.0);
         check(first_n >= 4 && first_sys[0] && first_addr[0] == 0 && first_addr[1] == 1,
@@ -806,12 +881,6 @@ module tb_top;
             check(file64(w, 14 + 2 * c) >= ls[c] && file64(w, 14 + 2 * c) - ls[c] <= 12, $sformatf("%s: lost of code %0d: %0d, the bench had %0d", how, c, file64(w, 14 + 2 * c), ls[c]));
         end
     endfunction
-
-    // bridge_rd_data answers with the word of the read before: read twice
-    task automatic target_reg(input logic [7:0] a, output logic [31:0] v);
-        bfm.read32(32'hF800_1000 | a, v);
-        bfm.read32(32'hF800_1000 | a, v);
-    endtask
 
     task automatic test_wait_counter();
         logic [31:0] w [$], v;

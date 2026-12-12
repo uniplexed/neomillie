@@ -33,6 +33,9 @@
 // test_reset_core  Reset Core: the program runs again from the BIOS, with PROG RAM as it left it, the disc still in
 // test_turbo       Turbo 4x on, a restart: 4x, the program's steps to 14, every data read into cd_ring's bridge window; then
 //                  off: today's speed and cd_fetch's single sectors again
+// test_mlz_lzma    the first disc as .mlcd, Fast Loading on and off, then one with the program's group stored raw: sector 16
+//                  in PROG RAM and the groups in the SDRAM ring against the BIN, every data read of a group into the ring's
+//                  window or the bank's leg window, and the worst group's time. +mlz runs only this, after the boot
 // test_cd_settings CD/CDZ, Region and the lid as FF011C reads them, CD/CDZ taken only in reset, a change of either restarting the core; a held reset reads
 //                  as STOP at LBA 0 in the drive's debug view, with the last status and command kept
 //
@@ -1585,7 +1588,7 @@ module tb_topcd;
     always @(posedge clk48) begin
         mon_fr_d <= dut.neogeo.r_fr_req;
         mon_rr_d <= dut.neogeo.rr_req;
-        if (mon_off && (dut.neogeo.r_fr_req !== mon_fr_d || dut.neogeo.rr_req !== mon_rr_d || (dut.neogeo.rw_valid & dut.neogeo.turbo) !== 1'b0
+        if (mon_off && (dut.neogeo.r_fr_req !== mon_fr_d || dut.neogeo.rr_req !== mon_rr_d || (dut.neogeo.rw_valid & (dut.neogeo.turbo | dut.neogeo.cz_s)) !== 1'b0
 `ifdef NEOGEO_WAIT_COUNTER
                         || dut.neogeo.dbg_ringc !== 128'd0
 `endif
@@ -1637,6 +1640,154 @@ module tb_topcd;
         test = "test_turbo";
         turbo_run(1);
         turbo_run(0);
+    endtask
+
+    // ---- .mlcd: prepare.py's mlzl and mlzr, the first disc's layout ----
+    localparam string MLZ_DIR [2] = '{"/Assets/ngcd/common/mlzl/", "/Assets/ngcd/common/mlzr/"};
+    localparam int    CHUNK_WORDS = 18816, RING_SD = 'h200000;
+
+    // The worst data group: from the ring's request to the last chunk word the mux takes, which for a raw group may come
+    // after fr_done. And the group last asked into each chunk of the ring, -1 none
+    realtime z_t0 = 0, z_take = 0, z_worst = 0;
+    bit      z_on = 0;
+    logic    z_req_d = 0;
+    int      z_tail = 0, z_n = 0;
+    int      z_chunk [16];
+
+    always @(posedge clk96) if (dut.neogeo.mux_rw_take) z_take = $realtime;
+    function automatic void z_end();
+        z_tail = 0;
+        z_n++;
+        if (z_take - z_t0 > z_worst) z_worst = z_take - z_t0;
+    endfunction
+    always @(posedge clk48) begin
+        z_req_d <= dut.neogeo.r_fr_req;
+        if (z_tail != 0) begin
+            z_tail--;
+            if (z_tail == 0) z_end();
+        end
+        if (dut.neogeo.r_fr_req !== z_req_d) begin
+            if (z_tail != 0) z_end();
+            z_chunk[int'((dut.neogeo.r_fr_bridge - 32'h7400_0000) / 37632)] = int'(dut.neogeo.fr_lba[23:4]);
+            z_on = dut.neogeo.cz_s && dut.neogeo.fr_lba < 24'd32;
+            z_t0 = $realtime;
+        end
+        else if (z_on && (dut.neogeo.fr_done ^ dut.neogeo.f_fr_req) === dut.neogeo.r_fr_req) begin
+            z_on = 0;
+            z_tail = 32;
+        end
+    end
+
+    function automatic logic [31:0] ring_key(input int w);     // sdram_model's {bank, row, column}
+        return {2'(w >> 22), 13'(w >> 9), 1'b0, 9'(w)};
+    endfunction
+
+    // Disc d with Fast Loading on or off: the mount empties the ring, the change of setting restarts the core, and the
+    // program runs from the BIOS to step 14. The ring's SDRAM and the DMA's target are spoilt first
+    task automatic mlz_run(input int d, input bit on);
+        automatic string mlz_path = {MLZ_DIR[d], "disc.mlcd"};
+        automatic string how = $sformatf("%s, Fast Loading %s", d == 0 ? "mlzl" : "mlzr", on ? "on" : "off");
+        automatic int rel, fd, data_end, ring_n = 0, leg_n = 0, bad = 0, checked = 0;
+        automatic bit group1 = 0;
+        automatic logic [7:0] bin [56 * 2352];
+        realtime t_rel;
+        fd = $fopen({MLZ_DIR[d].substr(1, MLZ_DIR[d].len() - 1), "plain.bin"}, "rb");
+        check($fread(bin, fd) == 56 * 2352, {how, ": plain.bin is short"});
+        $fclose(fd);
+        fd = $fopen({MLZ_DIR[d].substr(1, MLZ_DIR[d].len() - 1), "data_end.txt"}, "r");
+        check($fscanf(fd, "%h", data_end) == 1, {how, ": no data_end.txt"});
+        $fclose(fd);
+
+        swap_disc({MLZ_DIR[d], "disc.cue"}, mlz_path);
+        check(dut.neogeo.cz_s, {how, ": the drive's side does not see an .mlcd"});
+        bus_idle();
+        mem_c0.mem[SECTOR_WORDS_W] = WORDS_16;
+        mbox = 0;
+        vbl_count = 0;
+        rel = releases;
+        host.bfm.write32(32'hF000_0614, 32'(on));
+        while (nRESET) @(posedge clk74);
+        for (int i = 0; i < 1024; i++) mem_c0.mem[DMA_TO_W + 23'(i)] = 16'hDEAD;
+        for (int i = 0; i < 16 * CHUNK_WORDS; i++) mem_sd.mem[ring_key(RING_SD + i)] = 16'hDEAD;
+        foreach (z_chunk[i]) z_chunk[i] = -1;
+        z_worst = 0;
+        z_n = 0;
+        wait_release(300.0);
+        t_rel = $realtime;
+        check(releases == rel + 1, {how, ": no restart"});
+        check(dut.neogeo.turbo == on, $sformatf("%s: turbo latch %0d", how, dut.neogeo.turbo));
+        check(dut.neogeo.cd_speed == (on ? 2'd3 : {1'b0, dut.neogeo.SYSTEM_CDZ}), $sformatf("%s: speed %0d", how, dut.neogeo.cd_speed));
+        wait_mbox(16'd12, 300.0);
+        wait_mbox(16'd14, 800.0);
+        while (dut.neogeo.fr_done !== dut.neogeo.fr_req) @(posedge clk48);
+        repeat (2000) @(posedge clk48);
+
+        // Sector 16's user bytes in PROG RAM
+        for (int i = 0; i < 1024; i++) begin
+            automatic int at = 16 * 2352 + 16 + 2 * i;
+            if (mem_c0.mem[DMA_TO_W + 23'(i)] !== {bin[at], bin[at + 1]}) bad++;
+        end
+        check(bad == 0, $sformatf("%s: %0d of 1,024 words at 0x120000 are not sector 16's", how, bad));
+
+        // The data groups left in the ring: a raw one holds whole sectors, an LZMA one bytes 12 to 2,063 and zeros
+        foreach (z_chunk[c]) if (z_chunk[c] == 0 || z_chunk[c] == 1) begin
+            automatic bit raw = z_chunk[c] == d;
+            bad = 0;
+            for (int s = 0; s < 16; s++)
+                for (int i = 0; i < 1176; i++) begin
+                    automatic int at = (16 * z_chunk[c] + s) * 2352 + 2 * i;
+                    automatic logic [15:0] want = raw || (i >= 6 && i < 1032) ? {bin[at + 1], bin[at]} : 16'h0000;
+                    if (mem_sd.mem[ring_key(RING_SD + c * CHUNK_WORDS + s * 1176 + i)] !== want) bad++;
+                end
+            check(bad == 0, $sformatf("%s: group %0d in chunk %0d: %0d words wrong", how, z_chunk[c], c, bad));
+            if (z_chunk[c] == 1) group1 = 1;
+            checked++;
+        end
+        check(group1, {how, ": group 1 is not in the ring"});
+
+        // Every read of group bytes: the ring's window or a leg of the bank
+        for (int i = 0; i < host.log_q.size(); i++)
+            if (host.log_q[i].cmd == 16'h0180 && host.log_q[i].t_busy >= t_rel && host.log_q[i].path == mlz_path
+                    && host.log_q[i].offset >= 2048 && host.log_q[i].offset < data_end) begin
+                automatic logic [31:0] a = host.log_q[i].addr, n = host.log_q[i].len;
+                if (a == 32'h7001_0000 && n == 32'd16384) leg_n++;
+                else if (a >= 32'h7400_0000 && a + n <= 32'h7409_3000) ring_n++;
+                else fail($sformatf("%s: a data read of %0d bytes at %08x, offset %0d", how, n, a, host.log_q[i].offset));
+            end
+        if (d == 0) check(leg_n >= 2 && leg_n % 2 == 0, $sformatf("%s: %0d legs read, pairs expected", how, leg_n));
+        else        check(ring_n >= 1 && leg_n == 0, $sformatf("%s: %0d reads into the ring, %0d legs", how, ring_n, leg_n));
+
+        $display("%s: %0d data groups compared in the ring, %0d legs, %0d reads into the ring, %0d groups timed, worst %0.2f ms",
+                 how, checked, leg_n, ring_n, z_n, z_worst / 1.0e6);
+        check(z_n != 0 && z_worst <= 45.0e6, $sformatf("%s: %0d groups timed, the worst %0.2f ms, 45 at most", how, z_n, z_worst / 1.0e6));
+        check_clean(how);
+    endtask
+
+    task automatic test_mlz_lzma();
+        automatic int rel;
+        test = "test_mlz_lzma";
+        mlz_run(0, 1);
+        mlz_run(0, 0);
+        mlz_run(1, 1);
+        // A save state made with the disc as a BIN leaves its cz_s: the release takes the mounted disc's
+        force dut.neogeo.cz_s = 0;
+        @(posedge clk48);
+        release dut.neogeo.cz_s;
+        repeat (4) @(posedge clk48);
+        check(!dut.neogeo.cz_s, "cz_s did not keep the state's value");
+        @(negedge clk48) force dut.cd_resync = 1;
+        @(negedge clk48) release dut.cd_resync;
+        repeat (2) @(posedge clk48);
+        check(dut.neogeo.cz_s && dut.neogeo.file_bytes == 32'(dut.bin_sectors) * 2352, "the release did not take the mounted disc's view");
+        // As the tests after expect: Fast Loading off and the other disc
+        mbox = 0;
+        host.bfm.write32(32'hF000_0614, 32'd0);
+        while (nRESET) @(posedge clk74);
+        wait_release(300.0);
+        wait_mbox(16'd14, 1100.0);
+        swap_disc({OTHER_DIR, "disc.cue"}, {OTHER_DIR, OTHER_BIN});
+        bus_idle();
+        mem_c0.mem[SECTOR_WORDS_W] = OTHER_WORDS_16;
     endtask
 
     // Word 32 of the wait counter's file for these settings, also with the counter out of the build. Turbo off: the speed
@@ -1807,6 +1958,7 @@ module tb_topcd;
             "test_disc_swap_during_cdda": test_disc_swap_during_cdda();
             "test_reset_core": test_reset_core();
             "test_turbo":      test_turbo();
+            "test_mlz_lzma":   test_mlz_lzma();
             "test_cd_settings": test_cd_settings();
             default: $fatal(1, "no test %s", name);
         endcase
@@ -1820,8 +1972,20 @@ module tb_topcd;
     endtask
 
     initial begin
-        automatic string files [] = '{{DISC_DIR, "disc.cue"}, {DISC_DIR, "disc.bin"}, {OTHER_DIR, "disc.cue"}, {OTHER_DIR, OTHER_BIN}};
+        automatic string files [] = '{{DISC_DIR, "disc.cue"}, {DISC_DIR, "disc.bin"}, {OTHER_DIR, "disc.cue"}, {OTHER_DIR, OTHER_BIN},
+                                     {MLZ_DIR[0], "disc.cue"}, {MLZ_DIR[0], "disc.mlcd"}, {MLZ_DIR[1], "disc.cue"}, {MLZ_DIR[1], "disc.mlcd"}};
         fork host.serve_forever(files); join_none
+        if ($test$plusargs("mlz")) begin
+            run("test_power_up");
+            run("test_mount_on_boot");
+            program_runs = 2;
+            wait_mbox(16'd14, 1100.0);
+            run("test_mlz_lzma");
+            report();
+            if (errors != 0) $fatal(1, "%0d failures", errors);
+            $display("topcd: %0d tests passed", tests);
+            $finish;
+        end
         run("test_cdd_tick");
         run("test_bios_short_holds_reset");
         run("test_power_up");
@@ -1849,6 +2013,7 @@ module tb_topcd;
         run("test_wait_counter");
 `endif
         run("test_turbo");          // after the wait counter's second file, whose fetch counts are cd_fetch's
+        run("test_mlz_lzma");
         run("test_cd_settings");    // last: it leaves the core latched as a CDZ
         report();
         if (errors != 0) $fatal(1, "%0d failures", errors);
@@ -1865,7 +2030,7 @@ module tb_topcd;
     end
 
     initial begin
-        #(6.0e9);           // test_turbo's two runs add about 0.9 s
+        #(9.0e9);           // test_turbo's two runs add about 0.9 s, test_mlz_lzma's four about 2 s
         report();
         $fatal(1, "timeout");
     end

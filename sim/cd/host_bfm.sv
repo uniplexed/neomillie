@@ -24,7 +24,8 @@
 // The register reads are each done twice: core_bridge_cmd.v loads bridge_rd_data on the strobe, so a
 // read answers with the word of the read before it (bridge_bfm.sv). fail_next answers the next command
 // with err 1 and no data. latency_seq, while not empty, gives each command its latency in place of
-// latency_clks. A file's card path is also its path below the run directory, which prepare.py fills.
+// latency_clks. no_data answers a read of over 4 KB, and any write, without moving its bytes (a 9 MB read would take two
+// million words of the bridge). A file's card path is also its path below the run directory, which prepare.py fills.
 `timescale 1ns/1ps
 package host_bfm_pkg;
     // One command as the host served it
@@ -57,6 +58,7 @@ module host_bfm import host_bfm_pkg::*; #(
     int  latency_seq [$];           // per command, popped by each one while not empty
     bit  fail_next    = FAIL_NEXT;
     bit  quiet        = 1;
+    bit  no_data      = 0;
     string slot_file [int];         // slot id -> card path of the file it reads
     string known [$];               // what openfile may open
 
@@ -103,6 +105,10 @@ module host_bfm import host_bfm_pkg::*; #(
         c.path = card;
         if (size < 0 || longint'(c.offset) + longint'(c.len) > size) begin
             c.err = 2;
+            return;
+        end
+        if (no_data && c.len > 4096) begin
+            n_read++;
             return;
         end
         fd = $fopen(local_path(card), "rb");
@@ -160,7 +166,7 @@ module host_bfm import host_bfm_pkg::*; #(
         else case (code)
             16'h0180: serve_read(c);
             16'h0184: begin
-                bfm.read_file(c.addr, int'((c.len + 3) / 4), wlog);
+                if (!no_data) bfm.read_file(c.addr, int'((c.len + 3) / 4), wlog);
             end
             16'h0190: begin
                 c.path = slot_file.exists(int'(c.id)) ? slot_file[int'(c.id)] : "";

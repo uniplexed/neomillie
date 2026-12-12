@@ -22,9 +22,13 @@ set_global_assignment -name VERILOG_FILE ../../upstream/core-template/src/fpga/c
 set_global_assignment -name VERILOG_FILE ../../build/ss/vcd/neogeo_pocket_ss.v
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/ss/ss_core.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/ss/ss_engine.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/millielz/millielz.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_mlz.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_ss_mlz.sv
 set_global_assignment -name SEARCH_PATH ../../build/ss/vcd
 # The CD host side stays outside the save state netlist (core_top.v instantiates it); cdd_drive.sv holds the cd_defs package
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cdd_drive.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/millielz/millielz_audio.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_host.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_mount.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../rtl/cd/cd_ring_wr.sv
@@ -52,4 +56,21 @@ set_global_assignment -name VERILOG_MACRO "NEOGEO_READY_COMB=1"
 
 set_global_assignment -name LAST_QUARTUS_VERSION "25.1std.0 Lite Edition"
 set_global_assignment -name OPTIMIZATION_TECHNIQUE BALANCED
-set_global_assignment -name SEED 4
+set_global_assignment -name SEED 1
+
+# The CD layer's slow modules are synthesised for area: they sit on clk_74a or have slack to spare, and the core's
+# global technique is speed
+set_instance_assignment -name OPTIMIZATION_TECHNIQUE AREA -to "core_top:ic|cd_mount:cdmount"
+set_instance_assignment -name MUX_RESTRUCTURE ON -to "core_top:ic|cd_mount:cdmount"
+set_instance_assignment -name OPTIMIZATION_TECHNIQUE AREA -to "core_top:ic|cd_host:cd_host"
+set_instance_assignment -name MUX_RESTRUCTURE ON -to "core_top:ic|cd_host:cd_host"
+set_instance_assignment -name OPTIMIZATION_TECHNIQUE AREA -to "core_top:ic|cd_ss_mlz:cd_ss_mlz"
+set_instance_assignment -name MUX_RESTRUCTURE ON -to "core_top:ic|cd_ss_mlz:cd_ss_mlz"
+set_instance_assignment -name OPTIMIZATION_TECHNIQUE AREA -to "core_top:ic|cd_mlz:cd_mlz"
+set_instance_assignment -name MUX_RESTRUCTURE ON -to "core_top:ic|cd_mlz:cd_mlz"
+set_instance_assignment -name OPTIMIZATION_TECHNIQUE AREA -to "core_top:ic|apf_loader:loader"
+set_instance_assignment -name MUX_RESTRUCTURE ON -to "core_top:ic|apf_loader:loader"
+set_instance_assignment -name OPTIMIZATION_TECHNIQUE AREA -to "core_top:ic|core_bridge_cmd:icb"
+set_instance_assignment -name MUX_RESTRUCTURE ON -to "core_top:ic|core_bridge_cmd:icb"
+set_instance_assignment -name OPTIMIZATION_TECHNIQUE AREA -to "core_top:ic|ss_core:ss_core"
+set_instance_assignment -name MUX_RESTRUCTURE ON -to "core_top:ic|ss_core:ss_core"

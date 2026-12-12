@@ -40,6 +40,9 @@ On a test build of 0.6.0, with the CPU Overclock at 24 MHz: Metal Slug 2, Metal 
 
 Every run is in [hw-tests.md](hw-tests.md), the log of hardware tests. Known issues are in the [README](../README.md).
 
+With 0.6.2, from `.mlz` files: Puzzle De Pon, NAM-1975, The King of Fighters '98, The King of Fighters '99 and Metal Slug
+5. Pulstar also runs from an `.mlcd` disc on the CD core, with save states and with Fast Loading on and off.
+
 ### BIOS for the cartridge core
 
 | File | State |

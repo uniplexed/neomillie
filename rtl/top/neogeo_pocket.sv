@@ -84,6 +84,7 @@ module neogeo_pocket
 	output [31:0] fr_offset,
 	output [31:0] fr_bridge,
 	output [31:0] fr_len,
+	output [23:0] fr_lba,          // cd_ring's first sector of the 16 asked for, for cd_host's MLZ groups
 	input         fr_done,
 	input         fr_err,
 	output [11:0] bank_rd_addr,
@@ -93,6 +94,7 @@ module neogeo_pocket
 	input   [6:0] track_count,
 	input  [23:0] disc_end,
 	input  [23:0] bin_sectors,      // the data file's whole sectors, for cd_ring
+	input         disc_cz,          // the data file is an .mlcd: audio through cd_fetch only (cd_host.sv, cd_pick.sv)
 	output  [6:0] toc_rd_track,
 	input  [79:0] toc_rd_entry,     // cd_defs::toc_entry_t
 	// POCKET: cd_ring_wr's SDRAM word writes into the CD ring, CLK_96M
@@ -247,6 +249,8 @@ reg [14:0] TRASH_ADDR;
 reg SYSTEM_TYPE, SYSTEM_CD_TYPE;
 
 reg nRESET_CORE;
+wire fill_busy;
+reg [1:0] fill_busy_s = 0;
 always @(posedge CLK_48M) begin
 	reg rst_n;
 	reg got_rom_write = 0;
@@ -264,8 +268,9 @@ always @(posedge CLK_48M) begin
 	rst_n <= &TRASH_ADDR;
 	if(CLK_EN_24M_N && ~&TRASH_ADDR) TRASH_ADDR <= TRASH_ADDR + 1'b1;
 
-	// POCKET: buttons and bk_loading removed
-	if (status[0] | status[14] | RESET | ~got_rom_write) begin
+	// POCKET: buttons and bk_loading removed; the CD build's RAM fill (pocket_mem_mux) holds the reset too
+	fill_busy_s <= {fill_busy_s[0], fill_busy};
+	if (status[0] | status[14] | RESET | ~got_rom_write | fill_busy_s[1]) begin
 		TRASH_ADDR <= 0;
 		SYSTEM_TYPE <= status[1];	// Latch the system type on reset
 		SYSTEM_CD_TYPE <= status[2];
@@ -505,7 +510,6 @@ reg turbo = 0;
 wire [127:0] r_dbg_ring;
 assign dbg_ringc = turbo ? r_dbg_ring : 128'd0;
 `endif
-always @(posedge CLK_48M) if (!nRESET && fr_done == fr_req) turbo <= status[12];
 // POCKET: no CD Speed item, in a release or a debug build: 1x with CD/CDZ off, 2x with it on, as a CDZ's drive
 wire [1:0] cd_speed = turbo ? 2'd3 : {1'b0, SYSTEM_CDZ};
 
@@ -521,15 +525,17 @@ reg  [1:0] disc_loading_ff = 0;
 reg        disc_loading_s = 0, disc_present_s = 0;
 reg  [6:0] track_count_s = 0;
 reg [23:0] disc_end_s = 0;
+reg        cz_s = 0;
 reg [31:0] file_bytes = 0;      // bin_sectors * 2352, under 2^32: cd_mount counts at most 2^20 - 1 sectors of a CUE's BIN
 always @(posedge CLK_48M) begin
 	disc_loading_ff <= {disc_loading_ff[0], disc_loading};
 	disc_loading_s  <= disc_loading_ff[1];
 	if (disc_loading_ff[1]) disc_present_s <= 0;
-	else if (disc_loading_s) begin
+	else if (disc_loading_s | cd_resync) begin	// and after a save state, whose disc may have been another file (a BIN made an .mlcd)
 		disc_present_s <= disc_present;
 		track_count_s  <= track_count;
 		disc_end_s     <= disc_end;
+		cz_s           <= disc_cz;
 		file_bytes     <= (32'(bin_sectors) << 11) + (32'(bin_sectors) << 8) + (32'(bin_sectors) << 5) + (32'(bin_sectors) << 4);
 	end
 end
@@ -538,6 +544,13 @@ wire CD_DATA_WR_READY, CDDA_WR_READY;
 wire [23:0] req_lba, req_file_lba;
 wire  [6:0] req_file;
 wire req_audio, req_valid, req_done;
+
+// POCKET: the pick is also taken as a mount ends, when the drive is at TRAY with no request. With an .mlcd, cd_pick then
+// sends each request to the source that can read it: data to cd_ring, audio to cd_fetch
+wire mount_end = disc_loading_s && !disc_loading_ff[1];
+wire turbo_load = (!nRESET || (mount_end && req_valid == req_done)) && fr_done == fr_req;
+always @(posedge CLK_48M) if (turbo_load) turbo <= status[12];
+
 wire cd_dl_download, cd_dl_audio, cd_dl_wr, fetch_err;
 wire [11:1] cd_dl_addr;
 wire [15:0] cd_dl_data;
@@ -545,8 +558,8 @@ wire [15:0] cd_dl_data;
 wire dbg_poll;
 `endif
 
-// The drive's two sector sources, f_* cd_fetch and r_* cd_ring. The one Turbo does not pick has its request held at its own
-// req_done and sees no disc, so it drops its tags and reads nothing. The toggles of each pair, req_* with cdd_drive and fr_*
+// The drive's two sector sources, f_* cd_fetch and r_* cd_ring. The one cd_pick does not pick (src) has its request held
+// at its own req_done and sees no disc, so it drops its tags and reads nothing. The toggles of each pair, req_* with cdd_drive and fr_*
 // with cd_host, are the two sources' sum, as each keeps its own parity: cdd_drive is reset with the core and
 // takes the sum then, cd_host is not reset. Each source sees the other's toggle taken out of the answer
 wire f_req_done, r_req_done, f_fr_req, r_fr_req, f_fetch_err, r_fetch_err;
@@ -561,24 +574,36 @@ wire        rr_req, rr_done;
 wire [24:0] rr_word;
 wire [63:0] rr_data;
 
+wire src, f_req_valid, r_req_valid, f_disc, r_disc;
+
+cd_pick CD_PICK
+(
+	.CLK_48M(CLK_48M),
+	.load(turbo_load), .load_sel(status[12]), .turbo(turbo), .cz(cz_s), .disc_present(disc_present_s),
+	.req_valid(req_valid), .req_audio(req_audio), .f_req_done(f_req_done), .r_req_done(r_req_done),
+	.fr_quiet(fr_done == fr_req),
+	.sel(src), .f_req_valid(f_req_valid), .r_req_valid(r_req_valid), .f_disc(f_disc), .r_disc(r_disc)
+);
+
 assign req_done  = f_req_done ^ r_req_done;
 assign fr_req    = f_fr_req ^ r_fr_req;
-assign fr_slot   = turbo ? r_fr_slot   : f_fr_slot;
-assign fr_offset = turbo ? r_fr_offset : f_fr_offset;
-assign fr_bridge = turbo ? r_fr_bridge : 32'h7000_0000 | {17'd0, fr_bank_slot, 12'd0};
-assign fr_len    = turbo ? r_fr_len    : 32'd2352;
-assign fetch_err = turbo ? r_fetch_err : f_fetch_err;
-assign {cd_dl_download, cd_dl_audio, cd_dl_wr, cd_dl_addr, cd_dl_data} = turbo ?
+assign fr_slot   = src ? r_fr_slot   : f_fr_slot;
+assign fr_offset = src ? r_fr_offset : f_fr_offset;
+assign fr_bridge = src ? r_fr_bridge : 32'h7000_0000 | {17'd0, fr_bank_slot, 12'd0};
+assign fr_len    = src ? r_fr_len    : 32'd2352;
+assign fetch_err = src ? r_fetch_err : f_fetch_err;
+assign {cd_dl_download, cd_dl_audio, cd_dl_wr, cd_dl_addr, cd_dl_data} = src ?
 	{r_dl_download, r_dl_audio, r_dl_wr, r_dl_addr, r_dl_data} : {f_dl_download, f_dl_audio, f_dl_wr, f_dl_addr, f_dl_data};
 
 cd_fetch CD_FETCH
 (
 	.CLK_48M(CLK_48M),
 	.nRESET(nRESET),
-	.disc_present(disc_present_s & ~turbo),
+	.disc_present(f_disc),
 	.resync(cd_resync),
+	.cz(cz_s),
 	.req_lba(req_lba), .req_audio(req_audio), .req_file(req_file), .req_file_lba(req_file_lba),
-	.req_valid(turbo ? f_req_done : req_valid ^ r_req_done), .req_done(f_req_done),
+	.req_valid(f_req_valid), .req_done(f_req_done),
 	.fr_req(f_fr_req), .fr_slot(f_fr_slot), .fr_offset(f_fr_offset), .fr_bank_slot(fr_bank_slot), .fr_done(fr_done ^ r_fr_req), .fr_err(fr_err),
 	.bank_rd_addr(bank_rd_addr), .bank_rd_q(bank_rd_q),
 	.cd_dl_download(f_dl_download), .cd_dl_audio(f_dl_audio), .cd_dl_wr(f_dl_wr),
@@ -594,11 +619,13 @@ cd_ring CD_RING
 (
 	.CLK_48M(CLK_48M),
 	.nRESET(nRESET),
-	.disc_present(disc_present_s & turbo),
+	.disc_present(r_disc),
 	.resync(cd_resync),
+	.cz(cz_s),
+	.fr_lba(fr_lba),
 	.file_bytes(file_bytes),
 	.req_lba(req_lba), .req_audio(req_audio), .req_file(req_file), .req_file_lba(req_file_lba),
-	.req_valid(turbo ? req_valid ^ f_req_done : r_req_done), .req_done(r_req_done),
+	.req_valid(r_req_valid), .req_done(r_req_done),
 	.fr_req(r_fr_req), .fr_slot(r_fr_slot), .fr_offset(r_fr_offset), .fr_bridge(r_fr_bridge), .fr_len(r_fr_len),
 	.fr_done(fr_done ^ f_fr_req), .fr_err(fr_err),
 	.rr_req(rr_req), .rr_word(rr_word), .rr_done(rr_done), .rr_data(rr_data),
@@ -1408,7 +1435,12 @@ wire [18:11] MA;
 wire [7:0] Z80_RAM_DATA;
 
 // 2KB Z80 work RAM (Cart)
+// POCKET: not in the CD build, whose Z80 reads its 64 KB below whatever the address: a RAM there is only a save state's dead weight
+`ifdef NEOGEO_CD
+assign Z80_RAM_DATA = 8'h00;
+`else
 spram #(11) Z80RAM(.clock(CLK_48M), .address(SDA[10:0]), .data(SDD_OUT), .wren(~(nZRAMCS | nSDMWR)), .q(Z80_RAM_DATA));
+`endif
 
 // 64KB Z80 work RAM (CD)
 assign CD_Z80_RAM_OUT = SDA[0] ? WRAMU_OUT : WRAML_OUT;
@@ -1574,10 +1606,10 @@ assign dbg_cd2 = {dbg_bios_unibios, dbg_bios_requested, dbg_hold, dbg_swap_in_dm
 `endif
 `ifdef NEOGEO_CD
 localparam bit MUX_CD_BUILD = 1;
-// The ring's writes only with Turbo, which picks cd_ring: a bridge write into the ring's window without it is drained and
+// The ring's writes only with Turbo or an .mlcd, which pick cd_ring: a bridge write into the ring's window without it is drained and
 // dropped here, so the FIFO of cd_ring_wr keeps up with the bridge whatever the pick and never holds a stale word
 wire mux_rw_take;
-assign rw_take = turbo ? mux_rw_take : rw_valid;
+assign rw_take = (turbo | cz_s) ? mux_rw_take : rw_valid;
 `else
 localparam bit MUX_CD_BUILD = 0;
 `endif
@@ -1621,6 +1653,7 @@ pocket_mem_mux #(.RD_WAIT(`NEOGEO_RD_WAIT), .READY_COMB(`NEOGEO_READY_COMB), .CD
 	.DMA_DATA_OUT(DMA_DATA_OUT),
 	.DMA_RUNNING(DMA_RUNNING),
 	.DMA_SDRAM_BUSY(DMA_SDRAM_BUSY),
+	.FILL_BUSY(fill_busy),		// POCKET: the CD build's RAM fill holds the reset below
 
 	.PCK1(PCK1),
 	.SPR_EN(SPR_EN),
@@ -1669,7 +1702,7 @@ pocket_mem_mux #(.RD_WAIT(`NEOGEO_RD_WAIT), .READY_COMB(`NEOGEO_READY_COMB), .CD
 	.fx_req(fx_req), .fx_we(fx_we), .fx_word(fx_word), .fx_be(fx_be), .fx_wdata(fx_wdata), .fx_ack(fx_ack), .fx_rdata(fx_rdata), .ss_fx_req(ss_fx_req), .ss_fx_ack(ss_fx_ack),
 
 `ifdef NEOGEO_CD
-	.rw_valid(rw_valid & turbo), .rw_word(rw_word), .rw_data(rw_data), .rw_take(mux_rw_take),
+	.rw_valid(rw_valid & (turbo | cz_s)), .rw_word(rw_word), .rw_data(rw_data), .rw_take(mux_rw_take),
 	.rr_req(rr_req), .rr_word(rr_word), .rr_done(rr_done), .rr_data(rr_data),
 `else
 	.rw_valid(1'b0), .rw_word(25'd0), .rw_data(16'd0), .rw_take(),

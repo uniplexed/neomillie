@@ -6,7 +6,7 @@
 // (at your option) any later version.
 
 // Save state engine: answers the Pocket's save state commands (0x00A0 save, 0x00A4 load) for a design with save
-// ports from tools/ss_gen.py.
+// ports from tools/ss_gen.py (docs/2026-11-17-save-states-assessment.md, section 12).
 //
 // The blob is a view, not a copy: the console stays frozen while the Pocket reads or writes it, and each bridge
 // access goes to the save ports. Only the scan chains go through a buffer (one M10K), as they can only be shifted.
