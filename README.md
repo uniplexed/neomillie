@@ -60,8 +60,7 @@ Cartridges go in `Assets/ng/common/`:
 A game can also be a single `.neo` or `.mlz` file in `Assets/ng/uniplexed.NeoMillie/`, including
 [`.neo` files from other tools](docs/manual.md#neo-files-from-other-tools). ROMs and BIOS you already use with the Neo
 Geo Overdrive core work as they are. On the Pocket open openFPGA, then Neo Geo, and pick a game. The
-[manual](docs/manual.md#cartridge-games) says what goes in each game's folder and how to find its name. If you have never
-set up a Neo Geo core, [Getting started](docs/getting-started.md) goes from an empty card to a cartridge game. The game
+[manual](docs/manual.md#cartridge-games) says what goes in each game's folder and how to find its name. The game
 list shows every supported game. To list only the games on your card, use the NeoMillie Games plugin below, or run
 `uniplexed-NeoMillie-games.py` from the card's root (see the [manual](docs/manual.md#listing-only-your-games)). MAME zips
 need NeoMillie Converter and lithogen first; see [MAME sets](docs/manual.md#mame-sets).
@@ -76,8 +75,6 @@ On the Pocket open openFPGA, then Neo Geo CD, then NeoMillieCD, and pick the `.c
 > **Load the `.cue` of a disc.** The Disc entry lists only `.cue` files, and the `.cue` is what makes the music play
 > correctly in every game. If your disc is not already a `.cue` with one `.bin` or `.mlcd`, convert it first with NeoMillie
 > Converter or the NeoMillieCD Discs plugin.
-
-The [manual](docs/manual.md#what-you-need) lists each file.
 
 The [manual](docs/manual.md#what-you-need) lists each file.
 
