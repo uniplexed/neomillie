@@ -179,6 +179,23 @@ def set_of(source: Path) -> str:
     return near[0][0] if len(near) == 1 else stem
 
 
+def ngh_of(game: Game) -> int:
+    """The header's NGH number, or the word at 0x108 of P, low byte first as the 68K ROM file holds it; 0 if neither."""
+    p = game.parts["P"]
+    if game.ngh or p[0x100:0x106] != b"EN-OEG" or p[0x107:0x108] != b"O":
+        return game.ngh
+    return struct.unpack_from("<H", p, 0x108)[0]
+
+
+def neo_parts(parts, settings):
+    """The regions as other readers of .neo want them: they never read our block, so an ADPCM-B ROM that the settings
+    place inside V1 goes in V2. The core lays V2 right after V1, so it reads the same either way."""
+    at = (settings or {}).get(0x310, 0)
+    if parts["V2"] or not (settings or {}).get(0x30C) or not 0 < at < len(parts["V1"]):
+        return parts
+    return dict(parts, V1=parts["V1"][:at], V2=parts["V1"][at:])
+
+
 def settings_for(game: Game, set_name: Optional[str] = None):
     """(registers, how) for a game: the file's own block; else the game list's, by the set's name, or by a name like
     it that fits sets of one answer; else MiSTer's table by NGH (the header's, or the word at 0x108 of P, low byte
@@ -195,9 +212,7 @@ def settings_for(game: Game, set_name: Optional[str] = None):
         elif near and all(n[2] == near[0][2] for n in near):
             got, how = dict(near[0][2]), "name"
     if got is None:
-        p = game.parts["P"]
-        ngh = game.ngh or (struct.unpack_from("<H", p, 0x108)[0] if p[0x100:0x106] == b"EN-OEG" and p[0x107:0x108] == b"O" else 0)
-        got = quirks.settings(ngh, len(p), len(game.parts["S"]), game.name_raw)
+        got = quirks.settings(ngh_of(game), len(game.parts["P"]), len(game.parts["S"]), game.name_raw)
         how = "ngh" if got is not None else ""
     v1, v2 = len(game.parts["V1"]), len(game.parts["V2"])
     if v2 and 0 < v1 < 1 << 24:
@@ -366,8 +381,9 @@ def convert(source, dest, name, fmt, overwrite=False, progress=None, cancel=None
             blob = formats.mlz_bytes(game.parts, game.ngh, title, settings, _coder(pool, stop, tell, raw))
             expect = (game.parts, settings or {})
         elif fmt == "neo":
-            blob = formats.neo_bytes(game.parts, game.ngh, title, settings)
-            expect = (game.parts, settings)
+            parts = neo_parts(game.parts, settings)
+            blob = formats.neo_bytes(parts, ngh_of(game), title, settings)
+            expect = (parts, settings)
         else:
             blob = formats.to_files(game.parts)
         check()

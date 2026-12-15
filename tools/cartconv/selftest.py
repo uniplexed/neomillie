@@ -13,6 +13,7 @@ import contextlib
 import io
 import os
 import random
+import shutil
 import stat
 import struct
 import sys
@@ -289,6 +290,18 @@ def case_settings_order(d):
     assert sf(blank(v1=0x200000)) == (None, "")
 
 
+def case_neo_for_others(d):
+    """What MiSTer and a NeoSD read is the .neo's header and regions, never our block: the NGH number, and V2 apart."""
+    files = dict(FILES, prom=with_ngh(0x800, 0x251), vroma0=rb(0x200000 + 0x180000))
+    src = make_folder(d / "src", "nam1975", files)
+    r = cartconv.convert(src, d / "o", "a", "neo")
+    neo = r.path.read_bytes()
+    assert struct.unpack_from("<I", neo, 40)[0] == 0x251, "the NGH number, from P"
+    assert struct.unpack_from("<2I", neo, 16) == (0x200000, 0x180000), "V2 is its own region"
+    back = cartconv.convert(r.path, d / "o2", "a", "darksoft")
+    assert (back.path / "vroma0").read_bytes() == files["vroma0"], "and joins again as a folder"
+
+
 def case_settings_convert(d):
     src = d / "src"
     r = cartconv.convert(make_folder(src, "Metal Slug 4 (Hack)"), d / "o", "a", "mlz")
@@ -460,12 +473,15 @@ if name == "needsparent.zip" and not parents:
     sys.exit(print(zip_ + ": missing ROM file: missing ROM: x.m1 (crc %08x) for set needsparent" % CRC, file=sys.stderr) or 1)
 shutil.copy({str(d / "fake.neo")!r}, out)
 """)
+    # In a frozen program sys.executable is the program itself, so the fake runs on a Python from the PATH
+    py = shutil.which("python3") or shutil.which("python") if getattr(sys, "frozen", False) else sys.executable
+    assert py, "the selftest of a frozen program needs a Python on the PATH for its fake lithogen"
     if os.name == "nt":
         prog = d / "lithogen.cmd"
-        prog.write_text(f'@"{sys.executable}" "{script}" %*\r\n')
+        prog.write_text(f'@"{py}" "{script}" %*\r\n')
     else:
         prog = d / "lithogen"
-        prog.write_text(f"#!/bin/sh\nexec '{sys.executable}' '{script}' \"$@\"\n")
+        prog.write_text(f"#!/bin/sh\nexec '{py}' '{script}' \"$@\"\n")
         prog.chmod(prog.stat().st_mode | stat.S_IXUSR)
     return prog
 
