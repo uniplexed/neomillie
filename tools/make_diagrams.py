@@ -5,7 +5,7 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 
-"""docs/architecture.md's diagrams of each core's parts: docs/img/parts-cart.svg and docs/img/parts-cd.svg.
+"""docs/architecture.md's diagrams: docs/img/parts-cart.svg, docs/img/parts-cd.svg and docs/img/ss-cd.svg (the CD save state).
 
     python tools/make_diagrams.py
 """
@@ -165,10 +165,33 @@ def cart():
     return d.svg()
 
 
+def ss_cd():
+    d = Diagram("CD core: compressed save state", "Saving runs top to bottom; loading runs the same path backwards.")
+    d.row("CONSOLE", [("con", "con", "Console (frozen)", ["scan chains, M10K RAMs, memory regions"])], h=78)
+    d.row("SAVE STATE", [
+        ("eng", "cd", "ss_engine", ["serves the state as a blob"]),
+        ("shim", "cd", "cd_ss_mlz", ["header, size, checks"]),
+        ("mlz", "cd", "millielz", ["LZMA, shared with the disc reader"]),
+    ], h=78)
+    d.row("MEMORY AND POCKET", [
+        ("sdram", "mem", "SDRAM staging", ["compressed stream"]),
+        ("pocket", "host", "Pocket", ["save state file"]),
+    ], h=78)
+    d.down("con", "eng", x=d.centre("eng"))
+    d.right("eng", "shim")
+    d.right("shim", "mlz")
+    # The return to cd_ss_mlz runs 12 px below the forward arrow, so the two do not overlap
+    ax, ay, aw, ah = d.pos["shim"]; bx, by, _, bh = d.pos["mlz"]
+    d.arrow(f"M{bx:.0f} {by + bh / 2 + 12:.0f} L{ax + aw + 2:.0f} {ay + ah / 2 + 12:.0f}")
+    d.down("shim", "sdram", x=ax + 30)
+    d.right("sdram", "pocket")
+    return d.svg()
+
+
 def main():
     out = ROOT / "docs" / "img"
     out.mkdir(parents=True, exist_ok=True)
-    for name, svg in (("parts-cd.svg", cd()), ("parts-cart.svg", cart())):
+    for name, svg in (("parts-cd.svg", cd()), ("parts-cart.svg", cart()), ("ss-cd.svg", ss_cd())):
         (out / name).write_text(svg, encoding="utf-8")
         print(out / name, len(svg), "bytes")
 

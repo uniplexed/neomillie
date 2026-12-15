@@ -5,95 +5,118 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 
-"""The cores' icon: Millie, a dog, from her photo; the CD core's has a disc in the corner. python tools/make_icon.py --selftest
+"""The cores' icon: Millie, a dog, with the core's console beside her. python tools/make_icon.py --selftest
 
 icon_bytes(cd) is the file icon.bin of a core folder, in Analogue's format (packaging-a-core, "Graphical Asset
 Formats"): 36 x 36 pixels of 16 bits, brightness in the upper 8 bits (fully on is 0xFF00), stored rotated 90
 degrees counter-clockwise. The brightness byte comes first in the file, as in Analogue's template icon.
 On the Pocket's light menu fully on is dark ink and 0 is the menu's own background, so a dark mark takes a high value.
-The art is drawn here as text, one character a pixel, so no image library is needed; make_logo.py colours the
-same marks for the project's logo.
+Millie and her outline are the same as in MillieX68000's icon, so the cores' icons match; the cartridge core has a
+Neo Geo AES beside her, the CD core a Neo Geo CD top loader with its disc. The art is drawn here as text, one
+character a pixel, so no image library is needed; make_logo.py colours the same marks for the project's logo.
 """
 import sys
 
 SIZE = 36
-# Value of each mark of the art: "." is off and the outside, "#" her cream fur, faint so her outline still shows, "+" and "-"
-# her tan ears and their darker strands, "o" an eye with "*" its glint, "n" her nose and mouth, "h" the harness, "t" her tongue
-LEVEL = {".": 0, "#": 40, "+": 120, "-": 175, "o": 255, "*": 0, "n": 255, "h": 225, "t": 145}
+# Value of each mark: "." is off and the outside, "K" her outline, eyes and nose, "#" her cream fur, faint, "+" and "-"
+# her tan ears and their darker strands, "*" an eye's glint, "h" the harness, "t" her tongue. The consoles: "k" their
+# outline, "a" the body, "s" its lighter top and stripes, "c" the cartridge, "b" and "l" its label, "d", "e" and "g" the disc
+LEVEL = {".": 0, "K": 255, "#": 30, "+": 120, "-": 175, "*": 0, "h": 225, "t": 145,
+         "k": 255, "a": 225, "s": 145, "c": 190, "b": 255, "l": 90, "d": 120, "e": 175, "g": 0}
 
-CART = [
+MILLIE = [
     "....................................",
-    "....................................",
-    "..............#..##..#..............",
-    ".............#.######.#.............",
-    ".......++....##########....++.......",
-    ".....+++++.##############.+++++.....",
-    "....++++++################++++++....",
-    "....+++++##################+++++....",
-    "...++++++##################++++++...",
-    "...+++-+####################++-++...",
-    "...+++-+####################++-++...",
-    "...+++-+###oooo######oooo###++-++...",
-    "...+++++###o*oo######o*oo###+++++...",
-    "...++-+####oooo######oooo####++-+...",
-    "...++-++###oooo######oooo###+++-+...",
-    "...++-++###oooo######oooo###+++-+...",
-    "...+++++#########nn#########+++++...",
-    "..+++-+#########nnnn#########++-++..",
-    ".++++-+#########nnnn#########++-+++.",
-    ".++++-+##########nn##########++-+++.",
-    ".++++++#######n##nn##n#######++++++.",
-    "..++-++########n####n########+++-+..",
-    "...+-++#########nnnn#########+++-...",
-    ".....+...########tt########...+.....",
-    ".................tt.................",
-    "............############............",
-    "..........hh############hh..........",
-    "........###hh##########hh###........",
-    ".......#####hh########hh#####.......",
-    "......#######hh######hh#######......",
-    "......########hh####hh########......",
-    "......#########hh##hh#########......",
-    "......########hhhhhhhh########......",
-    "......########hhhhhhhh########......",
-    "......########hhhhhhhh########......",
-    ".......##########hh##########.......",
+    ".............KKKKKKKKKK.............",
+    "............KK#KK##KK#KK............",
+    "......KKKK..K##########K..KKKK......",
+    "....KKK++KKKK##########KKKK++KKK....",
+    "...KK+++++K##############K+++++KK...",
+    "...K++++++################++++++K...",
+    "..KK+++++##################+++++KK..",
+    "..K++++++##################++++++K..",
+    "..K+++-+####################++-++K..",
+    "..K+++-+####################++-++K..",
+    "..K+++-+###KKKK######KKKK###++-++K..",
+    "..K+++++###K*KK######K*KK###+++++K..",
+    "..K++-+####KKKK######KKKK####++-+K..",
+    "..K++-++###KKKK######KKKK###+++-+K..",
+    "..K++-++###KKKK######KKKK###+++-+K..",
+    ".KK+++++#########KK#########+++++KK.",
+    "KK+++-+#########KKKK#########++-++KK",
+    "K++++-+#########KKKK#########++-+++K",
+    "K++++-+##########KK##########++-+++K",
+    "K++++++#######K##KK##K#######++++++K",
+    "KK++-++########K####K########+++-+KK",
+    ".KK+-++#########KKKK#########+++-KK.",
+    "..KKK+KKK########tt########KKKKKKK..",
+    "....KKK.KKKKKKKKKttKKKKKKKKK.KKK.K..",
+    ".........KKK############KK..........",
+    ".......KKKhh############hK..........",
+    "......KK###hh##########hhK..........",
+    ".....KK#####hh########hh#K..........",
+    ".....K#######hh######hh##K..........",
+    ".....K########hh####hh###K..........",
+    ".....K#########hh##hh####K..........",
+    ".....K########hhhhhhhh###K..........",
+    ".....K########hhhhhhhh###K..........",
+    ".....K########hhhhhhhh###K..........",
+    ".....KK##########hh##########KK.....",
 ]
 
-# The CD core's disc, a SIZE-21 patch with its top left at (DISC_X, DISC_Y); "/" keeps the cartridge's pixel.
-DISC_X = DISC_Y = 21
-DISC = [
-    "///////.../////",
-    "///////###..///",
-    "////##+/+/##.//",
-    "///#++//+//+///",
-    "//#+++--/-/++#/",
-    "//#++/////-++#/",
-    "/#++-//##//-++#",
-    "/#++#+/..#+-++#",
-    "/#++-+#../+-++#",
-    "./++-++##++-++#",
-    "/./++-++++-++#/",
-    "/./+++----+++#/",
-    "//.#++++++++#//",
-    "///.##++++##///",
-    "/////.///#/////",
-]
+# Each console is a patch with its top left at (x, y), in front of her right side; "." keeps Millie's pixel
+AES = ([
+    "...kkkkkkkk..",
+    "...kcccccck..",
+    "...kbcbllck..",
+    "...kbcbllck..",
+    "...kbccccck..",
+    "..kkcccccckk.",
+    ".kaaaaaaaaaak",
+    "kassaaaaaaaak",
+    "ksssssssssssk",
+    "kaaaaaaaaaaak",
+    "ksassaasassak",
+    "kkkkkkkkkkkkk",
+], 22, 23)
+NEOGEOCD = ([
+    ".kkkkkkkkk",
+    "kaakkkkkaak",
+    "kaasssssaak",
+    "kaasssssaak",
+    "keaaaaaaaak",
+    "kssaaaaassk",
+    "kaasssssaak",
+    "kkkkkkkkkkk",
+    "ksskkkkkssk",
+    ".kkkkkkkkk",
+], 22, 25)
+DISC = ([
+    ".kkk.",
+    "kdgdk",
+    "kegek",
+    "kdedk",
+    ".kkk.",
+], 30, 30)
+
+
+def art(cd):
+    """Rows of marks, top to bottom; cd=True is the CD core's icon."""
+    rows = [list(r) for r in MILLIE]
+    for marks, px, py in (NEOGEOCD, DISC) if cd else (AES,):
+        for j, r in enumerate(marks):
+            for i, c in enumerate(r):
+                if c != ".":
+                    rows[py + j][px + i] = c
+    return rows
 
 
 def pixels(cd):
     """Rows of brightness values, top to bottom, not yet rotated."""
-    rows = [[LEVEL[c] for c in r] for r in CART]
-    if cd:
-        for j, r in enumerate(DISC):
-            for i, c in enumerate(r):
-                if c != "/":
-                    rows[DISC_Y + j][DISC_X + i] = LEVEL[c]
-    return rows
+    return [[LEVEL[c] for c in r] for r in art(cd)]
 
 
 def icon_bytes(cd):
-    """The 2,592 bytes of icon.bin; cd=True is the CD core's icon."""
+    """The 2,592 bytes of icon.bin."""
     rows = pixels(cd)
     out = bytearray()
     for y in range(SIZE):               # rotated 90 degrees counter-clockwise: new (x, y) is old (SIZE-1-y, x)
@@ -103,18 +126,19 @@ def icon_bytes(cd):
 
 
 def selfcheck():
-    assert len(CART) == SIZE and all(len(r) == SIZE for r in CART)
-    assert len(DISC) == SIZE - DISC_Y and all(len(r) == SIZE - DISC_X for r in DISC)
+    assert len(MILLIE) == SIZE and all(len(r) == SIZE for r in MILLIE)
+    for marks, px, py in (AES, NEOGEOCD, DISC):
+        assert all(px + len(r) <= SIZE for r in marks) and py + len(marks) <= SIZE
+    assert set("".join(MILLIE + AES[0] + NEOGEOCD[0] + DISC[0])) <= set(LEVEL)
     cart, cd = icon_bytes(False), icon_bytes(True)
     assert len(cart) == len(cd) == SIZE * SIZE * 2 == 2592
     assert cart != cd
-    assert set("".join(CART)) <= set(LEVEL) and set("".join(DISC)) <= set("/+-#.")
     # her left eye's glint is off at (12, 12), in an eye fully on; rotated counter-clockwise it is at x = 12, y = SIZE-1-12
-    assert CART[12][12] == "*" and CART[13][13] == "o"
+    assert MILLIE[12][12] == "*" and MILLIE[13][13] == "K"
     at = ((SIZE - 1 - 12) * SIZE + 12) * 2
     assert cart[at:at + 2] == bytes((0, 0)) and cart[((SIZE - 1 - 13) * SIZE + 13) * 2] == 255
-    # the first rotated row is the last column of the art, all off
-    assert cart[:SIZE * 2] == bytes(SIZE * 2)
+    # the consoles keep the right margin of MillieX68000's towers: nothing of theirs in the last column
+    assert all(art(cd)[y][SIZE - 1] == "." for cd in (False, True) for y in range(23, SIZE - 1))
 
 
 def main(argv):

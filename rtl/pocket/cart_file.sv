@@ -14,7 +14,8 @@
 //            bytes 4 to 24. P may hold prom and prom1 (9 MB at most). At byte 512, in both: MLZ and 1, a zero word, the stored
 //            sizes of the six regions, and up to 60 pairs {register of apf_regs.svh, value} ended by a register of
 //            0xFFFFFFFF. The pairs go to the loader as settings writes (0xF000_0000 + register) while the header arrives,
-//            registers 0x300 to 0x5FF only. A .mlz needs the block, and a .neo may have it.
+//            registers 0x300 to 0x5FF only. A .mlz needs the block, and a .neo may have it: without one, as other tools
+//            write it, the settings come from the header (below).
 //   .neo     the regions P, S, M, V1, V2, C back to back, each read by one data slot read to the bridge window where its
 //            Darksoft file lands (apf_loader's), so the loader does the rest unchanged. V2 follows V1 in the V window. C has
 //            its two middle bytes swapped against the Darksoft file: loader_wr_data swaps them back, while a .neo is loading.
@@ -114,6 +115,62 @@ wire merged = is_mlz && !(sto[3] == sz[3] && sto[4] == sz[4]);      // V1 and V2
 
 assign loading = stage >= RP && stage != OK;
 assign ready = stage == OK && dataslot_allcomplete && got_p && got_c && got_m;
+
+// ---- A .neo with no block, as other tools write it ----
+// Its settings come from the header: MiSTer's neo_quirks by NGH number (the port is tools/cartconv/quirks.py, from which
+// sim/cartneo takes its cases) and the V2 registers from the sizes of V1 and V2. A header with no NGH number gives way
+// to the one P holds at 0x108, taken as P loads: the loader only latches these registers, and the next region waits.
+reg [15:0] ngh = 0;
+reg        n15s = 0, n27a = 0;      // name byte 15 is "S", name byte 27 is "A"
+reg  [3:0] gi = 10;                 // the next register to write; 10: none
+wire       p9 = sz[0] == 32'h900000, p8 = sz[0] == 32'h800000, p5 = sz[0] == 32'h500000;
+reg  [2:0] q_wait, q_sma;
+reg  [1:0] q_cmc, q_cart;
+reg        q_pvc, q_ms5p, q_xram;
+always @* begin
+    q_wait = 0; q_sma = 0; q_cmc = 0; q_cart = 0; q_pvc = 0; q_ms5p = 0; q_xram = 0;
+    case (ngh)
+        16'h008, 16'h3E7: q_xram = 1;
+        16'h006: q_cart = 2;
+        16'h047, 16'h052: q_cart = 1;
+        16'h050: q_wait = 4;
+        16'h055: q_wait = 5;
+        16'h251, 16'h151: if (p9) begin q_sma = 1; q_wait = 1; end                // 151: the Korean '99
+        16'h253: if (n27a || p9) begin q_cmc = 1; q_sma = n27a ? 3'd3 : 3'd2; end
+        16'h256: if (p9) begin q_cmc = 1; q_sma = 4; end else if (p5) q_cmc = 1;     // no SMA
+        16'h257: begin q_cmc = 2; if (p9) begin q_sma = 5; q_wait = 1; end end     // else no SMA
+        16'h263: if (sz[1] == 32'h80000) q_cmc = 1;
+        16'h266: q_cmc = 2;
+        16'h268: if (p8) q_pvc = 1; else if (p5) q_ms5p = 1;
+        16'h269: if (n15s) q_pvc = 1; else if (p8 || p9) begin q_pvc = 1; q_cmc = 2; end
+        16'h271: if (p9) begin q_cmc = 2; q_pvc = 1; end
+        default: ;
+    endcase
+end
+wire v2on = sz[4] != 0 && sz[3] != 0 && sz[3] < 32'h1000000;
+reg [23:0] v2m;                     // the next power of two of V2's size, less one
+always @* begin
+    v2m = sz[4][23:0] - 24'd1;
+    v2m = v2m | v2m >> 1;
+    v2m = v2m | v2m >> 2;
+    v2m = v2m | v2m >> 4;
+    v2m = v2m | v2m >> 8;
+    v2m = v2m | v2m >> 16;
+end
+reg [11:0] g_reg;
+reg [23:0] g_val;
+always @* case (gi)
+    0:       begin g_reg = 12'h30C; g_val = 24'(v2on); end
+    1:       begin g_reg = 12'h310; g_val = v2on ? sz[3][23:0] : 24'd0; end
+    2:       begin g_reg = 12'h314; g_val = v2on ? v2m : 24'd0; end
+    3:       begin g_reg = 12'h400; g_val = 24'(q_wait); end
+    4:       begin g_reg = 12'h404; g_val = 24'(q_pvc); end
+    5:       begin g_reg = 12'h408; g_val = 24'(q_sma); end
+    6:       begin g_reg = 12'h40C; g_val = 24'(q_cmc); end
+    7:       begin g_reg = 12'h410; g_val = 24'(q_cart); end
+    8:       begin g_reg = 12'h500; g_val = 24'(q_ms5p); end
+    default: begin g_reg = 12'h504; g_val = 24'(q_xram); end
+endcase
 
 // ---- The header's words, as they arrive ----
 wire        hdr_wr = bridge_wr && stage == HDR && st != WAIT && bridge_addr[31:10] == 22'h20_0000;
@@ -274,6 +331,9 @@ always @(posedge clk_74a) begin
                 default: if (sw > 32'h4000000) bad <= 1;
             endcase
         end
+        if (hw == 10) ngh <= sw[31:16] == 0 ? sw[15:0] : 16'd0;
+        if (hw == 14) n15s <= sw[31:24] == "S";
+        if (hw == 17) n27a <= sw[31:24] == "A";
         if (hw == 128) blk <= bridge_wr_data == 32'h4D4C5A01;
         if (hw >= 130 && hw <= 135) sto[hw - 130] <= sw;
         if (hw >= 136 && blk && !set_end) begin
@@ -287,6 +347,18 @@ always @(posedge clk_74a) begin
         end
     end
     if (fire_s) s_pend <= 0;
+    if (gi != 10 && !s_pend) begin      // only what is not zero: a new game reloads the bitstream
+        if (g_val != 0) begin
+            s_pend <= 1;
+            s_addr <= {20'hF0000, g_reg};
+            s_data <= {8'd0, g_val};
+        end
+        gi <= gi + 1'd1;
+    end
+    if (stage == RP && bridge_wr && bridge_addr == 32'h1000_0108 && is_neo && !blk && ngh == 0) begin
+        ngh <= sw[15:0];
+        gi  <= 3;                       // the V2 registers are done; nothing else was written for NGH 0
+    end
 
     // The words of a decoded region, packed, one every PACE clocks
     if (mz_valid && mz_ready) begin
@@ -311,6 +383,8 @@ always @(posedge clk_74a) begin
     case (st)
         WAIT: if (!dataslot_allcomplete) begin
             stage <= HDR;
+            gi    <= 10;
+            s_pend <= 0;
             lost  <= 0;
             is_neo <= 0; is_mlz <= 0;
             g <= G_IDLE;
@@ -351,6 +425,8 @@ always @(posedge clk_74a) begin
             st <= WAIT;
             if (lost) begin
                 stage <= HDR;
+                gi    <= 10;
+                s_pend <= 0;
                 lost  <= 0;
                 is_neo <= 0; is_mlz <= 0;
                 g <= G_IDLE;
@@ -398,6 +474,7 @@ always @(posedge clk_74a) begin
             if (sz[3] + sz[4] > 32'h1000000 || (is_mlz && merged && sto[4] != 0)) stage <= REFUSED;
             else stage <= after(CALC);
             g <= G_IDLE;
+            gi <= is_neo && !blk && !bad && sz[3] + sz[4] <= 32'h1000000 ? 4'd0 : 4'd10;
         end
         ci <= ci + 1'd1;
     end
@@ -406,7 +483,7 @@ always @(posedge clk_74a) begin
     // A region, a stream or a plain read, when the loader is drained and the host is free
     if (stage >= RP && stage <= RM && st == WAIT && dataslot_allcomplete && !lost) begin
         case (g)
-            G_IDLE: if (settled && drained && !other_busy && !raw_go && (!p_comp || (own74 && uw[3]))) begin
+            G_IDLE: if (gi == 10 && !s_pend && settled && drained && !other_busy && !raw_go && (!p_comp || (own74 && uw[3]))) begin
                 oaddr <= p_dst;
                 pace  <= 0;
                 if (p_comp) begin

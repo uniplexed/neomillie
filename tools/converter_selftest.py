@@ -113,8 +113,9 @@ def check_layout(gui, app):
     assert app.title() == "NeoMillie Converter"
     assert [app.notebook.tab(t, "text") for t in app.notebook.tabs()] == ["Cartridges", "Discs"]
     assert [i.width() for i in app.icons] == [256, 48, 32]
-    assert app.cart.kind.has_tools is False and app.disc.kind.has_tools is True
-    assert not app.cart.tools_frame and app.disc.tools_frame.winfo_exists()
+    assert app.cart.kind.has_tools is True and app.disc.kind.has_tools is True
+    assert app.cart.tools_frame.winfo_exists() and app.disc.tools_frame.winfo_exists()
+    assert set(app.cart.kind.tool_labels) == {"lithogen"}
     for tab in (app.cart, app.disc):        # the same options in both
         for w in ("tree", "dest", "sd_layout", "overwrite", "convert_button", "cancel_button", "file_bar", "total_bar"):
             assert hasattr(tab, w), (tab, w)
@@ -214,6 +215,40 @@ def check_cancel_and_bugs(gui, app, d):
         cartconv.convert = stub.real
 
 
+def check_mame(gui, app, d):
+    """A MAME zip: it waits for lithogen when none is found, and converts through the path the window keeps."""
+    from cartconv import selftest as cs
+    tab = app.cart
+    remove_all(tab)
+    before = (tab.dest.get(), tab.sd_layout.get(), tab.overwrite.get(), tab.kind.fmt.get())
+    tab.kind.fmt.set("mlz")
+    tab.overwrite.set(False)
+    tab.dest.set(str(d / "sdm"))
+    tab.sd_layout.set(False)
+    z = cs.mame_zip(d / "src", "kof99")
+    tab.kind.cfg.pop("lithogen", None)
+    tab.kind.tool_paths["lithogen"] = None
+    tab.add([z])
+    assert rows(tab)[0][1] == "needs lithogen", rows(tab)
+    assert "missing" in tab.kind.tool_labels["lithogen"].cget("text") or tab.kind.tool_paths["lithogen"]
+    tab.kind.cfg["lithogen"] = str(cs.fake_lithogen(d / "fake"))
+    tab.kind.find_tools(tab)
+    assert tab.kind.tool_paths["lithogen"] == tab.kind.cfg["lithogen"] and rows(tab)[0][1] == "pending", rows(tab)
+    got = convert(app, tab)
+    assert [s for _, s in got] == ["done"], got
+    out = next((d / "sdm").glob("*.mlz"))
+    assert F.read_mlz(out.read_bytes())[0] == cs.PARTS
+    app.save()
+    assert json.loads(gui.config_path().read_text())["lithogen"] == tab.kind.cfg["lithogen"]
+    remove_all(tab)
+    tab.kind.cfg.pop("lithogen")
+    tab.kind.find_tools(tab)
+    tab.dest.set(before[0])
+    tab.sd_layout.set(before[1])
+    tab.overwrite.set(before[2])
+    tab.kind.fmt.set(before[3])
+
+
 def check_discs(gui, app, d):
     from cdconv import selftest as cds
     tab = app.disc
@@ -306,6 +341,7 @@ def run(gui):
                 check_layout(gui, app)
                 check_cartridges(gui, app, d)
                 check_cancel_and_bugs(gui, app, d)
+                check_mame(gui, app, d)
                 check_discs(gui, app, d)
                 check_disc_formats(gui, app, d)
                 app.disc.dest.set("OLD")

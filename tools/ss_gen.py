@@ -298,7 +298,8 @@ def memories(m, nl, freeze, nfreeze, ram_type, bus_clock):
     return rams
 
 
-def transform(net, top, ram_type=None, bus_clock_port=None, free=(), quiet=()):
+def transform(net, top, ram_type=None, bus_clock_port=None, free=(), quiet=(), order_like=None):
+    order_like = order_like or {}
     m = net["modules"][top]
     nl = Netlist(m)
     cells = m["cells"]
@@ -401,6 +402,14 @@ def transform(net, top, ram_type=None, bus_clock_port=None, free=(), quiet=()):
                 order.append(b)
                 b = next_of.get(b)
         assert len(order) == len(bits) and seen == qset, "chain order is not a permutation of its flops"
+        # --order-like: a chain with exactly the reference's flops takes the reference's order, so the map and its
+        # tag stay those of a released core and its save states keep loading
+        ref = order_like.get(sfx or "-", {})
+        if ref and sorted(ref) == sorted(names.get(b, f"bit{b}") for b in order):
+            order.sort(key=lambda b: ref[names.get(b, f"bit{b}")])
+            print(f"chain{sfx}: order taken from the reference map")
+        elif ref:
+            print(f"chain{sfx}: flops differ from the reference map, own order kept")
         prev_of = dict(zip(order, [si[0]] + order[:-1]))
         print(f"chain{sfx}: {sum(prev_of[q] == s for s, q in next_of.items())} of {len(bits)} bits follow their data source")
         # The save state uses the register's own controls (a Cyclone V register takes, in this order, its enable,
@@ -594,6 +603,7 @@ def main():
     ap.add_argument("--work", help="work directory under build/ss_work (default: TOP), so two runs do not share one")
     ap.add_argument("--plain", action="store_true",
                     help="write the elaborated design as it is, without save ports (with --abc: a VQM as plain gates)")
+    ap.add_argument("--order-like", help="a released core's .map: chains with the same flops keep its order and tag")
     ap.add_argument("sources", nargs="+")
     a = ap.parse_args()
     out = (ROOT / a.out).resolve()
@@ -660,7 +670,13 @@ def main():
             return
         net = json.loads((tmp / "pre.json").read_text())
         (tmp / "gold.json").write_text(json.dumps(net))
-        chains, rams = transform(net, a.top, a.ram, a.bus_clock, a.free, a.quiet)
+        order_like = {}
+        if a.order_like:
+            for line in pathlib.Path(a.order_like).read_text().splitlines():
+                f = line.split()
+                if f[0] != "ram":
+                    order_like.setdefault(f[0], {})[f[2]] = int(f[1])
+        chains, rams = transform(net, a.top, a.ram, a.bus_clock, a.free, a.quiet, order_like)
         (tmp / "post.json").write_text(json.dumps(net))
         run_yosys("read_json post.json; splitnets -driver; write_json split.json", tmp)
         split = json.loads((tmp / "split.json").read_text())

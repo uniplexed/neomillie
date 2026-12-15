@@ -57,6 +57,7 @@ Everything else from NeoGeo_MiSTer is compiled unmodified from the submodule. In
 | `rtl/cd/cdd_drive.sv`, `cd_defs.svh` | `megacdd.cpp`, function by function, in hardware; `sim/cdd` compares both |
 | `rtl/pocket/pocket_mem_mux.sv`, `sdram_ctrl.sv` | `sdram_mux.sv`, the client side of `ddram.sv`, `sdram.sv` |
 | Parts of `rtl/pocket/apf_loader.sv` | The ROM conversions of `neogeo_loader.cpp` |
+| The header table in `rtl/pocket/cart_file.sv` and `tools/cartconv/quirks.py` | `neo_quirks` in `neogeo_loader.cpp`: the protection settings of a `.neo` without NeoMillie's settings block. Differences on purpose: The King of Fighters '99 and 2000 also get the wait state; Metal Slug 3 with 5 MB of P gets CMC; The King of Fighters 2000 gets SMA only with 9 MB of P; NGH 0x151 is read as 0x251; SNK vs. Capcom also with 9 MB of P; an NGH of 0 is read from P at 0x108. `sim/cartneo` checks each row |
 
 Neo Geo Overdrive for Pocket is the working reference for the Pocket layer. What was reimplemented or adapted from it
 is listed file by file in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
@@ -66,7 +67,7 @@ is listed file by file in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 | Area | Files |
 |---|---|
 | Pocket layer | `rtl/pocket/`: loader and settings, memory mux, PSRAM, SRAM and SDRAM control, clocks, video and audio out, BIOS model |
-| CD drive without an ARM | `rtl/cd/`: `cd_mount.sv` (CUE and TOC), `cd_host.sv`, `cd_fetch.sv` (read ahead), `cd_ring.sv` and `cd_ring_wr.sv` (Fast Loading), `cd_pick.sv` (which of the two serves a sector), `millielz_audio.sv` (audio of compressed `.mlcd` discs, decoded in `cd_host.sv`), `cd_mlz.sv` (their data groups). This reader of `.mlcd` files is made to the CD core's measure and shares its buffers, its ring and its decompressor; MillieLZ's `millielz_cd_apf.sv` is the reference design and is not used here |
+| CD drive without an ARM | `rtl/cd/`: `cd_mount.sv` (CUE and TOC), `cd_host.sv`, `cd_fetch.sv` (read ahead), `cd_ring.sv` and `cd_ring_wr.sv` (Fast Loading), `cd_pick.sv` (which of the two serves a sector), `millielz_audio.sv` (audio of compressed `.mlcd` discs, decoded in `cd_host.sv`), `cd_mlz.sv` (their data groups). This reader of `.mlcd` files is made to the CD core's measure and shares its buffers, its ring and its decompressor; MillieLZ's `millielz_cd_apf.sv` stays the reference design |
 | Save states | `rtl/ss/` and `tools/ss_gen.py`, which builds the netlist with scan chains. `rtl/millielz/millielz.sv` is the CD core's LZMA engine (raw LZMA1, 4 KB dictionary); it clears its tables after reset, so its stream depends only on the data, `tools/millielz_model.py` gives it byte for byte, and `tools/check_ss_lz.py` checks a save against that model and Python's `lzma`. `rtl/cd/cd_ss_mlz.sv` compresses the CD core's save state with it: it sits between the Pocket and an unchanged `ss_engine.sv` and stages the blob in free SDRAM. `core_top.v` instantiates it only with `NEOGEO_CD`; the cartridge core compiles the same text as before |
 | Hardware tests | `rtl/test/`: memory test, 68K wait counter, save state probe |
 | Tools | `tools/`: build and packaging, simulation, disc converter (`cdconv/`), game list, generated pictures and diagrams |

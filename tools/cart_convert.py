@@ -7,12 +7,12 @@
 
 """Cartridge games as one .mlz or .neo file each, or as Darksoft folders.
 
-    python cart_convert.py SOURCE... DEST [--format mlz|neo|darksoft] [--overwrite] [--name NAME] [--set SET]
+    python cart_convert.py SOURCE... DEST [--format mlz|neo|darksoft] [--overwrite] [--name NAME] [--set SET] [--lithogen PATH]
     python cart_convert.py SOURCE OUT.mlz|OUT.neo
     python cart_convert.py --selftest
 
-SOURCE is a Darksoft folder (prom, srom, m1rom, vroma0, crom0 and the rest), a .zip of one, a .neo or an .mlz, or a
-folder searched for them: a folder with prom and crom0 is one game and is not searched further. Each game becomes
+SOURCE is a Darksoft folder (prom, srom, m1rom, vroma0, crom0 and the rest), a .zip of one, a MAME romset .zip, a .neo
+or an .mlz, or a folder searched for them: a folder with prom and crom0 is one game and is not searched further. Each game becomes
 DEST/NAME.mlz (the default), DEST/NAME.neo or the folder DEST/NAME. NAME is the game list's title of a known set
 ("Metal Slug - Super Vehicle-001"), else the folder's or file's name; for darksoft it is the set's name, which the game
 list's JSON files point at. For the core's layout on an SD card, DEST is <SD>/Assets/ng/uniplexed.NeoMillie for .mlz and
@@ -23,6 +23,8 @@ game list (tools/make_game_jsons.py) by the set's name, which is --set or the fo
 also compared by title and ignoring case, punctuation and a part after " - " or in brackets, when the sets it fits agree;
 MiSTer's table by NGH number (the .neo header's, else the word at 0x108 of P); and the V2 registers from the sizes of V1
 and V2. A game needing none says nothing; one found by none of them says it is not in the game list.
+A MAME .zip goes through lithogen (https://github.com/carmiker/lithogen), on the PATH, beside this script or given with
+--lithogen; the .neo it makes is then converted like any other. A split-set clone finds its parent zip beside it.
 The sources are only read. A game already in DEST is skipped unless --overwrite is given; one that fails leaves nothing
 behind. Python 3.8 or newer, standard library only. The work is done by the cartconv package beside this script.
 

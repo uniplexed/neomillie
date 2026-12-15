@@ -6,10 +6,11 @@
 
 <p align="center">NeoMillie is free. If it is useful to you, <a href="https://www.paypal.com/donate/?hosted_button_id=A72RAVHX98628">a donation</a> helps keep it going.</p>
 
-NeoMillie plays Neo Geo AES, MVS and CD games on the Analogue Pocket, as two openFPGA cores. The console's chips are MiSTer's Neo Geo RTL,
-ported with a new hardware layer for the Pocket: the loader, the memory chips, video, audio and the menu. This layer
-replaces what MiSTer's ARM processor does in software, since the Pocket has no ARM coprocessor. For the same reason the CD
-core rebuilds in hardware the CD drive that MiSTer runs as ARM software.
+NeoMillie plays Neo Geo AES, MVS and CD games on the Analogue Pocket, as two openFPGA cores: one for cartridge games and one
+for Neo Geo CD discs. The console's chips are MiSTer's Neo Geo RTL, and we wrote the layer around them that the Pocket needs: the
+loader, the memory chips, video, audio and the menu. On MiSTer an ARM processor does that work in software, and the
+Pocket has none, so the layer is hardware. The CD core does the same for the CD drive, which MiSTer also runs as ARM
+software.
 
 | Core | What it runs |
 |---|---|
@@ -18,21 +19,32 @@ core rebuilds in hardware the CD drive that MiSTer runs as ARM software.
 
 The user manual explains every setting: [English](docs/manual.md), [Español](docs/manual.es.md), [Français](docs/manual.fr.md), [Deutsch](docs/manual.de.md), [Italiano](docs/manual.it.md), [日本語](docs/manual.ja.md).
 
-No BIOS, ROMs or discs are included, and none will be: you need your own. The cores are tested on one Pocket, so reports
-in the issues help. Say which core, version, BIOS, game and settings.
+You supply your own BIOS, ROMs and discs; the release zips hold none of them. The cores are tested on one Pocket, so
+reports in the issues help. Say which core, version, BIOS, game and settings.
 
-## What is new in 0.6.2
+## What is new in 0.6.3
 
-| Core | New | What it does |
-|---|---|---|
-| Both | Compressed games | The cartridge core takes `.mlz` files and the CD core `.mlcd` discs; see [below](#compressed-games-with-millielz) |
-| Both | Autofire | L or R can be a turbo key: while it is held, A to D repeat 10, 15 or 30 times a second |
-| Cartridge | One file per game | A game can be a single `.neo` or `.mlz` file, with a loading bar while the core reads it |
-| Cartridge | One game list | Clone sets are in the main list again, and the `_alternatives` folder is gone |
+This version opens the cartridge core to more kinds of files and fixes the freeze when you change games from the menu.
 
-Save states made with 0.6.1 do not load in 0.6.2. Saves made inside a game, on the memory card, are not affected.
+The cartridge core now runs `.neo` files made by other tools, such as the ones MiSTer and the NeoSD use. It reads each
+game's protection settings from the file's header, so a decrypted `.neo` works as it is. For MAME zips, NeoMillie
+Converter hands them to lithogen, a free tool you install yourself, and gets `.neo` files back; the
+[manual](docs/manual.md#mame-sets) shows how.
 
-Older versions: the [changelog](docs/changelog.md) has 0.6.1 and everything before.
+You can change from one game to another from the core's menu whatever the games are, `.neo`, `.mlz` or Darksoft folders.
+In 0.6.2 the picture froze and you had to choose Quit first.
+
+In the CD core, Fast Loading is out of beta: every disc on our test card ran with it. We also noticed that the CD core's
+save states load faster than before.
+
+Save states made with 0.6.2 load in 0.6.3 in both cores, and from now on every version will load the previous one's.
+Both cores have new icons, with Millie beside the console each one plays.
+
+One fix for the tools: the 0.6.2 converter and games plugin placed the ADPCM-B sound (V2) of a `.neo` that keeps it in a
+region of its own at the Darksoft layout's offset, so that sound played wrong. They keep the file's own layout now. Files
+made from Darksoft sets were already right.
+
+Older versions: the [changelog](docs/changelog.md) has 0.6.2 and everything before.
 
 ## Installing
 
@@ -45,13 +57,14 @@ Cartridges go in `Assets/ng/common/`:
 - The BIOS and system files, `uni-bios_4_0.rom`, `000-lo.lo` and `sfix.sfix`, go directly in that folder.
 - The game ROMs go in the same folder, one subfolder per game, in the Darksoft layout.
 
-Cartridges, in `Assets/ng/common/`: `uni-bios_4_0.rom`, `000-lo.lo`, `sfix.sfix`, and one folder per game in the Darksoft
-layout. ROMs and BIOS you already use with the Neo Geo Overdrive core work as they are. A game can also be one `.neo` or
-`.mlz` file in `Assets/ng/uniplexed.NeoMillie/`. On the Pocket open openFPGA, then Neo Geo, and pick a game. The
-[manual](docs/manual.md#cartridge-games) says what goes in each game's folder and how to find its name. MAME zips do not
-work. If you have never set up a Neo Geo core, [Getting started](docs/getting-started.md) goes from an empty card to a
-cartridge game. The list shows every supported game; to list only the games on your card, use the NeoMillie Games plugin below, or
-run `uniplexed-NeoMillie-games.py` from the card's root (see the [manual](docs/manual.md#listing-only-your-games)).
+A game can also be a single `.neo` or `.mlz` file in `Assets/ng/uniplexed.NeoMillie/`, including
+[`.neo` files from other tools](docs/manual.md#neo-files-from-other-tools). ROMs and BIOS you already use with the Neo
+Geo Overdrive core work as they are. On the Pocket open openFPGA, then Neo Geo, and pick a game. The
+[manual](docs/manual.md#cartridge-games) says what goes in each game's folder and how to find its name. If you have never
+set up a Neo Geo core, [Getting started](docs/getting-started.md) goes from an empty card to a cartridge game. The game
+list shows every supported game. To list only the games on your card, use the NeoMillie Games plugin below, or run
+`uniplexed-NeoMillie-games.py` from the card's root (see the [manual](docs/manual.md#listing-only-your-games)). MAME zips
+need NeoMillie Converter and lithogen first; see [MAME sets](docs/manual.md#mame-sets).
 
 Discs go in `Assets/ngcd/common/`:
 
@@ -82,21 +95,24 @@ To leave a core, use Quit in the Pocket's menu. The Pocket writes your saves to 
 
 ## Compressed games with MillieLZ
 
-You can keep your games compressed, and the core unpacks them by itself. The Pocket has no processor that a core can use
-for this, so we built [MillieLZ](https://github.com/uniplexed/millielz), a lossless compression technology that runs
-entirely in the FPGA. It has its own repository and is not tied to the Neo Geo. If you develop for the Pocket, you can use
-it in your core.
+You can keep your games compressed on the card, and the core unpacks them by itself. The Pocket has no processor that a
+core can use for this, so we built [MillieLZ](https://github.com/uniplexed/millielz), a lossless compression technology
+that runs entirely in the FPGA. It lives in its own repository and fits any core, so if you develop for the Pocket you
+can use it in yours.
 
-A cartridge game becomes one `.mlz` file, and a CD a `.cue` with an `.mlcd` file. The games come out exactly as they went
-in. On 242 cartridge games the files went from 7.9 GB to 3.2 GB. Darksoft folders and BIN/CUE discs keep working.
+A cartridge game becomes one `.mlz` file, and a disc becomes a `.cue` with an `.mlcd` file. The games come out exactly
+as they went in: 242 cartridge games went from 7.9 GB to 3.2 GB. Darksoft folders and BIN/CUE discs keep working as
+they are.
 
 ## Converting your games
 
-| Tool | Where it runs |
-|---|---|
-| NeoMillie Converter, attached to each release for Windows, macOS and Linux | On your computer. It does cartridges and discs |
-| [NeoMillie Games](https://github.com/uniplexed/neomillie-games-plugin) | In pupdate or Pocket Sync. It lists only your games and compresses them |
-| [NeoMillieCD Discs](https://github.com/uniplexed/neomillie-cd-plugin) | In pupdate or Pocket Sync. It converts the discs on your card |
+Three tools prepare your games.
+
+| Tool | Where it runs | What it does |
+|---|---|---|
+| NeoMillie Converter, attached to each release for Windows, macOS and Linux | On your computer | Converts cartridges and discs. For cartridges it takes Darksoft folders and zips, `.neo` and `.mlz`, and MAME zips when lithogen is installed. For discs it takes CHD, CloneCD, Alcohol 120%, Nero, DiscJuggler and BIN/CUE |
+| [NeoMillie Games](https://github.com/uniplexed/neomillie-games-plugin) | In pupdate or Pocket Sync | Lists only the games on your card and compresses them to `.mlz`. MAME zips need NeoMillie Converter, because a plugin cannot start another program |
+| [NeoMillieCD Discs](https://github.com/uniplexed/neomillie-cd-plugin) | In pupdate or Pocket Sync | Converts the discs on your card |
 
 ## More
 
@@ -114,16 +130,16 @@ The supported BIOS files are `uni-bios_4_0.rom` for cartridges and `uni-bioscd.r
 
 - Fast Loading is on by default. For the original console's behaviour, turn it off in the menu: the disc is then read at
   single speed with CD/CDZ off and at double speed with it on, and CPU Overclock at 12 MHz is the console's own.
-- Fast Loading is in beta and has been tested on a few discs. It imitates no real drive, so unlike the two real speeds
-  it waits for the program: a sector is held back while the decoder's interrupt is masked (50 ms at most) and, after the unmask, until
-  the BIOS has read its count of sectors left. A program that keeps the interrupt open from one sector to the next gets
-  them at 2x. Samurai Shodown RPG builds its file list that way, and at 4x it lost names and loaded from the wrong place.
-- Changing the cartridge game from the menu freezes the picture when both games are `.mlz` or `.neo` files: choose Quit
-  first.
+- Fast Loading follows the program instead of the timing of a real drive: a sector is held back while the decoder's
+  interrupt is masked (50 ms at most) and, after the unmask, until the BIOS has read its count of sectors left. A
+  program that keeps the interrupt open from one sector to the next gets them at 2x. Samurai Shodown RPG builds its file
+  list that way, and at 4x it lost names and loaded from the wrong place.
+- Once in testing, a change of cartridge game from the menu right after a memory card save stopped at 15 % on the
+  loading bar. Quit and opening the game again loaded it with its save.
 - Save states are tested on few games: Art of Fighting 3 in the cartridge core, The King of Fighters '99 and
   Pulstar in the CD core. A state of the CD core takes several seconds to save or load.
 - A read of the SD card can take around 450 ms. It slows a load, and in simulation it leaves a silent gap in the disc's
-  music. The console does not pause for it.
+  music. The console keeps running during it.
 - The CD core reports no disc for a CUE of more than 9,408 bytes, a CUE with a second `FILE`, a `WAVE` file or a
   `MODE1/2048` track, an ISO of 2,048-byte sectors, and a BIN that is not beside its CUE. NeoMillie Converter converts those.
 - A `PREGAP` before an audio track that follows another audio track plays the next track's first seconds early, as MiSTer

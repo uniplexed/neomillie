@@ -49,8 +49,9 @@
 // That reset reaches MiSTer in two ways. Until it first falls it is status[0], "loading": the rising
 // edge clears the ROM masks and the level smears them (neogeo.sv). After that it is status[14], the
 // manual reset, which leaves them alone: Reset Core, an MVS/AES change or a BIOS reload must not lose
-// them, and only a full load could rebuild them. Changing game reloads the bitstream (slot 0
-// parameters 0x1D3, bits 7 and 8), so first_load is set again for each game.
+// them, and only a full load could rebuild them. Changing game from the menu keeps the bitstream (slot 0
+// parameters 0x0D3), so a write to a game ROM slot sets first_load again: the masks of the old game are cleared
+// and the new game's are built from its own writes, as on the first load.
 //
 // Saves: a bridge access to 0x6 or 0x7 runs two 16-bit accesses, {b1, b0} then {b3, b2}, on port B of memcard.v, or, for
 // the cart's MVS backup RAM, on CRAM0 by a handshake with pocket_mem_mux. A read is started by the strobe and its word
@@ -323,6 +324,9 @@ end
 reg [25:0] reset_timer = 26'(RESET_HOLD_CLKS);
 reg        core_reset_74 = 1;
 reg        first_load = 1;
+// A write to a game ROM (P, S, M1, V, C) sets first_load again. The BIOS, SFIX and LO slots leave it alone.
+wire       game_wr = slot_wr && (w_index == IDX_P || w_index == IDX_SROM || w_index == IDX_M1
+                                 || w_index == IDX_V || w_index == IDX_CROM);
 
 wire reset_restart = ~reset_n | ~dataslot_allcomplete | reconfiguring | slot_wr
                    | rs_start | rs_busy
@@ -338,6 +342,7 @@ always @(posedge clk_74a) begin
     else if (reset_timer != 0) reset_timer <= reset_timer - 1'd1;
     core_reset_74 <= reset_restart || reset_timer != 0;
     if (!core_reset_74) first_load <= 0;
+    if (game_wr) first_load <= 1;               // a new game's ROMs: build its masks again
 end
 
 // ---- Settings the menu reads back, clk_74a ----

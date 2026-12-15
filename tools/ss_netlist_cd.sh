@@ -7,7 +7,7 @@ set -e
 mkdir -p build/ss/vcd
 export PATH="$PWD/tools/oss-cad-suite/bin:$PWD/tools/oss-cad-suite/lib:$PATH"
 U=upstream/NeoGeo_MiSTer/rtl
-python tools/ss_gen.py --top neogeo_pocket --work neogeo_pocket_cd "$@" \
+python tools/ss_gen.py --top neogeo_pocket --work neogeo_pocket_cd --order-like tools/ss_order/cd_0.6.2.map "$@" \
     --fix "cd.sv:wire HOCK, CDCK, CDD_nIRQ;:reg HOCK; wire CDCK, CDD_nIRQ;" --fix "cd.sv:assign M68K_DATA = (SYSTEM_CDx:wire [15:0] CD_DATA_NZ = (SYSTEM_CDx" --fix "cd.sv:16'bzzzzzzzz_zzzzzzzz;:16'h0000;
 	wire CD_DATA_EN = (SYSTEM_CDx & ~nAS & M68K_RW & IACK) | (READING & ({M68K_ADDR[11:1], 1'b0} == 12'h004 | {M68K_ADDR[11:1], 1'b0} == 12'h11C | {M68K_ADDR[11:1], 1'b0} == 12'h160 | {M68K_ADDR[11:1], 1'b0} == 12'h166 | {M68K_ADDR[11:1], 1'b0} == 12'h188 | {M68K_ADDR[11:1], 1'b0} == 12'h18A)) | LC8951_RD;
 	assign M68K_DATA = CD_DATA_EN ? CD_DATA_NZ : 16'bz;" --fix 'cd_mount.sv:`include "cd_defs.svh":' --fix "neogeo_pocket.sv:] CD_REGION;

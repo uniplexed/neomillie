@@ -110,8 +110,8 @@ The sample must come after the chip's tAA of 70 ns plus 11.22 ns of pads and boa
 | 7 | 72.38 ns | 8.84 ns short | 0 errors, 1200 s, 45 loops |
 | 6 | 62.04 ns | 19.18 ns short | 0 errors, 1933 s, 75 loops |
 
-The minimum the controller accepts is 4, or OE# is never low. Static timing checks the delay from registers to pads, not the chip, so a
-met timing report says nothing about whether a lower value reads correctly.
+The minimum the controller accepts is 4, or OE# is never low. Static timing checks the delay from registers to pads only, so only
+a memory test shows whether a lower value reads correctly.
 
 The release stays at 8 because it is the only value inside the data sheet and lowering it did not help. Measured during development, Metal Slug X, first
 mission, one play each, with the layout before the split above: `RD_WAIT` 8 lost 2.019% of the 68K's clocks and 7 lost 2.068%. One play of each cannot separate

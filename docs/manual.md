@@ -6,8 +6,8 @@ For NeoMillie and NeoMillieCD 0.6.0 on the Analogue Pocket.
 
 NeoMillie plays Neo Geo games on the Analogue Pocket. It is ported from the MiSTer project's Neo Geo RTL, which
 recreates the console's chips in the FPGA. NeoMillie plays cartridge games as a home console (AES) or an arcade board
-(MVS), and NeoMillieCD plays Neo Geo CD discs. Both are openFPGA cores. Neither comes with a BIOS, a game or a disc: you
-supply your own.
+(MVS), and NeoMillieCD plays Neo Geo CD discs. Both are openFPGA cores. You supply your own
+BIOS, games and discs.
 
 ## Contents
 
@@ -53,7 +53,8 @@ A disc has to be one CUE with one BIN. [Disc images](#disc-images) says how to c
 
 Both cores start the UniBIOS. They can also run an original BIOS: put its file beside the UniBIOS and pick it on the
 BIOS entry of Core Settings. The Pocket keeps the pick for the next time, and Reset All to Defaults goes back to the
-UniBIOS once you Quit and open the core again (Reset Core keeps the BIOS already loaded). The core does not adapt the BIOS to the menu, so the BIOS has to match the console the menu is set to:
+UniBIOS once you Quit and open the core again (Reset Core keeps the BIOS already loaded). The core uses the BIOS as it
+is, so the BIOS has to match the console the menu is set to:
 
 | Core | Setting | BIOS |
 |---|---|---|
@@ -63,7 +64,7 @@ UniBIOS once you Quit and open the core again (Reset Core keeps the BIOS already
 | CD | CD/CDZ on | `neocd.bin` |
 
 With an original BIOS the cartridge core's Region does nothing, and `neocd.bin` stops at the protection check of
-protected discs. An original BIOS has been checked to start a game and nothing more, so reports are welcome.
+protected discs. With an original BIOS, only starting a game has been checked, so reports are welcome.
 
 ## Starting a game
 
@@ -78,8 +79,8 @@ discs, pick another `.cue` the same way. For a game that asks for another disc, 
 > is what makes the music play correctly in every game. If your disc is not already a `.cue` with one `.bin`, convert it
 > first ([Disc images](#disc-images)).
 
-To leave either core, open the Pocket's menu and choose Quit. The Pocket writes your saves to the SD card then, so use
-Quit rather than switching the Pocket off mid-game.
+To leave either core, open the Pocket's menu and choose Quit. The Pocket writes your saves to the SD card then, so end a
+session with Quit.
 
 ## Controls
 
@@ -97,7 +98,7 @@ What L and R do is set by [L/R Buttons](#lr-buttons). A second controller, throu
 ## The menu of the cartridge core
 
 With a game running, open the Pocket's menu and go to Core Settings. The Pocket lists the core's items in the order below,
-numbered as in the picture. On the Pocket they form one plain list, without the group names.
+numbered as in the picture. On the Pocket they form one list; the group names are this manual's.
 
 ![The cartridge core's menu, with each item's default](img/menu-cart.svg)
 
@@ -110,7 +111,7 @@ go back to their defaults each time you open the core.
 ### System
 
 1. Reset Core. Restarts the console. Before it does, the core writes the memory card to the SD card, and in MVS mode the
-   backup RAM as well, so a reset does not lose a save.
+   backup RAM as well, so a reset keeps the save.
 
 2. AES/MVS. On is the arcade board (MVS), off is the home console (AES). On is the default. The UniBIOS follows this
    item by itself: the SYSTEM item in the UniBIOS's own menu has no effect here. In MVS mode Select inserts a coin and the
@@ -128,9 +129,9 @@ go back to their defaults each time you open the core.
    start when you do not want it to.
 
 6. CPU Overclock. The speed of the console's main processor: 12 MHz as the original, 16 MHz or 24 MHz. A faster
-   processor gets more work done in each frame, so scenes that slow down on a real console slow down less. The game
-   itself does not run faster, because its pace follows the screen's 60 frames a second. Sound and picture timing do
-   not change. Changing it restarts the game. It replaces the CPU overclock of the Neo Geo Overdrive core: 24 MHz is
+   processor gets more work done in each frame, so scenes that slow down on a real console slow down less. The game's
+   pace follows the screen's 60 frames a second, and sound and picture timing stay as they are. Changing it restarts
+   the game. It replaces the CPU overclock of the Neo Geo Overdrive core: 24 MHz is
    the processor speed of that core's switch, 16 MHz is a step in between, and here the original 12 MHz is the default.
    Overdrive also lets the processor write video memory directly. This core keeps the console's video chip in between
    and makes a faster processor wait for it. Some games do not take a faster processor well: Pulstar loses all its sound
@@ -179,15 +180,15 @@ Mute and ADPCM-A Channel are for listening to how a game builds its sound. Leave
 
 Turbo / C+D and A+B / Turbo make one shoulder button a turbo key. While you hold it, each of A, B, C and D that you
 also hold presses and releases over and over, at the speed set by Turbo Rate. When you let go of the turbo key they are
-plain buttons again, so holding A alone still charges a shot. The turbo key presses nothing by itself.
+plain buttons again, so holding A alone still charges a shot. Turbo acts only on the buttons you hold.
 
 16. Turbo Rate. How fast turbo presses: 10, 15 or 30 times a second. 15 is the default. A game that does not read the
     buttons on every frame can miss presses at 30; pick a slower rate for it.
 
 ## The menu of the CD core
 
-The CD core has no AES/MVS, MVS DIP or Memory Card Unplugged. It has four items of its own: three at the top, and Lid
-Open after CPU Overclock. The rest are the same items as in the cartridge core and do the same.
+In place of AES/MVS, MVS DIP and Memory Card Unplugged, the CD core has four items of its own: three at the top, and
+Lid Open after CPU Overclock. The rest are the same items as in the cartridge core and do the same.
 
 ![The CD core's menu, with each item's default](img/menu-cd.svg)
 
@@ -203,8 +204,8 @@ the disc stays in. The Pocket remembers everything except Lid Open, Mute and ADP
 3. Region. US, EU, JP or AS (Asia). US is the default. It is the region the console itself reports, and games use it as
    the cartridge core's Region. Changing it restarts the game.
 
-4. Fast Loading (beta). Reads the disc's data at four times the single speed, with CD/CDZ on or off. Music from the
-   disc still plays at normal speed. It is tested with the UniBIOS only, and on few discs: if a game misbehaves with
+4. Fast Loading. Reads the disc's data at four times the single speed, with CD/CDZ on or off. Music from the
+   disc still plays at normal speed. It is tested with the UniBIOS only: if a game misbehaves with
    it, turn it off first. On is the default. To load as the original console does, turn it off: the disc is then read
    at single speed with CD/CDZ off, as on the first Neo Geo CD, and at double speed with CD/CDZ on, as on the CDZ.
    Leave CPU Overclock at 12 MHz (original) for the console's own processor speed. Changing it restarts the game.
@@ -219,7 +220,7 @@ the disc stays in. The Pocket remembers everything except Lid Open, Mute and ADP
 
 Items 7 to 16 are PAL Output, 320/304 H Video Output, Video Scaler output, Screen X Position, Screen Y Position, Stereo
 Mix, Mute, ADPCM-A Channel, L/R Buttons and Turbo Rate, as described above. Two things differ on a disc. Stereo Mix also blends the
-disc's music. Mute does not silence the disc's music, and its B source does nothing, as the Neo Geo CD has no long
+disc's music. Mute leaves the disc's music playing, and its B source has no effect, as the Neo Geo CD has no long
 samples.
 
 ## Cartridge games
@@ -282,12 +283,50 @@ game again:
 
     python uniplexed-NeoMillie-games.py --all
 
+### What the core reads, and what needs a tool first
+
+| Your games | On the card as they are | With a tool first | Why |
+|---|---|---|---|
+| Darksoft folders | Yes | Optional: the games plugin or the converter makes `.mlz` files, which take less room | |
+| Darksoft `.zip` files | No | The converter or the games plugin makes `.mlz` or `.neo` files | The core reads files; a zip's contents go through the converter |
+| `.mlz` | Yes | Made by the converter or the games plugin | |
+| `.neo` made by the converter | Yes, with the exact settings of the game list | | |
+| `.neo` from other tools | Yes, if decrypted: settings from the file's header | Optional: the converter or the games plugin adds the game list's settings | The header tells most games apart, not all of them (see below) |
+| MAME `.zip` sets | No | The converter, with lithogen installed (see below) | Each set splits a game into its own chip files, and many are encrypted |
+| Encrypted `.neo` files | No | None: start from the MAME zip with lithogen | Decrypting needs a whole region at once, done once on a PC |
+| Files for MiSTer or a NeoSD | | The converter with `--format neo`, from any of the above | `.mlz` is NeoMillie's own format |
+
 ### MAME sets
 
-The core does not read MAME zips, and the converter does not convert them. The Pocket cannot open a zip, and a MAME set
-splits a game into many chip files whose names and order change from game to game. Many of the later games (The King of
-Fighters '99 onwards, Garou, Metal Slug 3 to 5 and others) are also encrypted in MAME's sets, and neither the core nor
-the converter decrypts them. Darksoft sets are already decrypted.
+NeoMillie Converter takes MAME zips. It reads them with [lithogen](https://github.com/carmiker/lithogen), a free tool
+(BSD licence) that decrypts a set and writes it as one `.neo` file, and then turns that file into an `.mlz`, a `.neo` or
+a Darksoft folder, as it does for any other game. You install lithogen yourself, the way you install chdman for CHD
+discs. The *Tools* box on the Cartridges tab shows where the converter found it, or says it is missing and where to get
+it, and *Locate…* lets you pick it. The script takes `--lithogen PATH` for the same:
+
+    python cart_convert.py "path/to/MAME romset" DEST --lithogen path/to/lithogen
+
+A clone that needs its parent zip, such as Puzzle De Pon! R!, finds it among the zips beside it.
+
+The games plugin cannot convert MAME zips. pupdate and Pocket Sync run a plugin in a sandbox that cannot start another
+program, and lithogen is one. Use NeoMillie Converter for them.
+
+You can also run lithogen yourself and copy its `.neo` files to `Assets/ng/uniplexed.NeoMillie/`, or compress them with
+the games plugin or the converter:
+
+    lithogen -o out/ "path/to/MAME romset"
+
+We tried version 0.1.0 on a set of 170 MAME zips:
+
+- 157 became `.neo` files, identical to other tools' files for the same games. Eight of them, encrypted ones included
+  (The King of Fighters '97 and '99, Garou, Metal Slug and Metal Slug 5, SNK vs. Capcom, NAM-1975, Puzzle De Pon! R!),
+  were played on a Pocket.
+- 12 were skipped because lithogen does not know those sets, most of them homebrew.
+- Puzzle De Pon! R! needs its parent zip named when you run lithogen yourself:
+  `lithogen -p puzzledp.zip -o out/ puzzldpr.zip`.
+- Super Bubble Pop comes out with a wrong program and does not run.
+
+Report lithogen's faults to its author.
 
 ### One file per game: `.mlz` and `.neo`
 
@@ -297,15 +336,15 @@ A game can be one file instead of a folder of chip files. There are two kinds:
 - `.mlz`: the same game compressed with [MillieLZ](https://github.com/uniplexed/millielz). It is smaller, and the core
   unpacks it while it loads.
 
-You do not need a JSON file for either. Games in Darksoft folders keep working as they are. The Pocket loads the file
+Each runs from the file alone. Games in Darksoft folders keep working as they are. The Pocket loads the file
 with its loading bar, and then the core draws its own bar while it unpacks the game.
 
-You can pick another game from the core's menu, except from one `.mlz` or `.neo` game to another one: the picture stays
-frozen. Choose Quit first and then pick the new game.
+You can pick another game from the core's menu.
 
-The Cartridges tab of the NeoMillie Converter makes them. It takes Darksoft folders, Darksoft `.zip` sets, `.neo` and
-`.mlz` files. *Add folder…* finds games below the folder too: a folder with `prom` and `crom0` is one game and is not
-searched further. The tab has the same buttons and options as the Discs tab, and one more choice, the format:
+The Cartridges tab of the NeoMillie Converter makes them. It takes Darksoft folders, Darksoft `.zip` sets, MAME zips
+(with lithogen installed), `.neo` and `.mlz` files. *Add folder…* finds games below the folder too: a folder with `prom`
+and `crom0` counts as one game and the search stops there. The tab has the same buttons and options as the Discs tab,
+and one more choice, the format:
 
 - *Compressed (.mlz)*, the default;
 - *One file (.neo)*;
@@ -322,16 +361,57 @@ Some games, such as Metal Slug 5, need settings of their own to run. The convert
 by its name in the list, and if the file is called something else, by the catalogue number inside the ROM. When a row says
 *done, not in the game list*, the game was converted but got no settings, so it runs only if it needs none.
 
-Each file is written under a temporary name, read back and compared with the source, and only then renamed. An error or
-*Cancel* leaves no file. A game already at the destination is skipped unless *Overwrite* is on. Your files are only
-read. The converter holds one game in memory at a time, up to about 100 MB, and compresses its parts in parallel.
+Each file is written under a temporary name, read back and compared with the source, and only then renamed. After an
+error or *Cancel* the destination holds only complete files. A game already at the destination is skipped unless
+*Overwrite* is on. Your files are only read. The converter holds one game in memory at a time, up to about 100 MB, and compresses its parts in parallel.
 
 The script does the same:
 
     python cart_convert.py SOURCE... DEST [--format mlz|neo|darksoft] [--overwrite]
 
-MAME sets and encrypted `.neo` files are not read. For a Darksoft folder the format is `darksoft` and DEST is the
-folder that holds the games, `Assets/ng/common` on the card.
+MAME sets and encrypted `.neo` files are not read (see [MAME sets](#mame-sets)). For a Darksoft folder the format is
+`darksoft` and DEST is the folder that holds the games, `Assets/ng/common` on the card.
+
+### `.neo` files from other tools
+
+A `.neo` made by another tool works as it is. Copy it to `Assets/ng/uniplexed.NeoMillie/` and pick it. It has to meet
+two conditions:
+
+- Its data is decrypted, the form that MiSTer and NeoSD use. A file that still holds encrypted data does not run.
+- It is within the core's sizes: 9 MB of program, 512 KB each of fix and Z80 ROM, 16 MB of sound (ADPCM-A and B
+  together) and 64 MB of graphics.
+
+On a Pocket we have tried eight files made by lithogen (listed under [MAME sets](#mame-sets)) and three from a Geolith
+set (The King of Fighters 2000 and Metal Slug 3 without SMA, and Ghost Pilots).
+
+The core takes each game's protection settings from the file's header (the catalogue number, the sizes and the name), as
+MiSTer does. It also handles some files that MiSTer's table misses: Metal Slug 3 and The King of Fighters 2000 in their
+versions without the SMA chip, the Korean King of Fighters '99 and the 9 MB SVC Chaos PCB set. When the header has no
+catalogue number, the core reads it from the program.
+
+Two limits:
+
+- A hack, bootleg or prototype with protection that the header does not identify may not start.
+- Fatal Fury 3, Real Bout Fatal Fury 2, The King of Fighters '96 AES, '97, '98 AES and 2001 AES, and Ninja Combat have
+  a graphics wait on the real cartridge that the header does not give, so these files run without it, as on MiSTer.
+  The King of Fighters '97 played normally that way on a Pocket.
+
+The converter can add the exact settings of the game list to such a file. Give it the set's name:
+
+    python cart_convert.py "game.neo" DEST --format neo --set kof97
+
+The games plugin does the same when it compresses a `.neo` named after the set, such as `kof97.neo`. lithogen writes
+those names.
+
+### Using your files elsewhere
+
+A `.neo` made by the converter or by `cart_convert.py` has the same layout as other `.neo` files. NeoMillie keeps its
+settings in a part of the header that MiSTer does not read. We have not tried these files on a MiSTer or a NeoSD.
+
+An `.mlz` is read by NeoMillie only, and the games plugin writes `.mlz` files. To make files for another device, use the
+converter or the script with `--format neo`. Both also turn an `.mlz` back into a `.neo`:
+
+    python cart_convert.py "game.mlz" DEST --format neo
 
 ## Disc images
 
@@ -348,12 +428,12 @@ Every other form needs converting first with the Discs tab of the NeoMillie Conv
 - CHD (`.chd`).
 
 It reads your files without changing them and writes one folder per disc with one CUE and one BIN. A disc is written
-under a temporary name and renamed only when complete, so a failed or cancelled disc leaves nothing behind. A disc
+under a temporary name and renamed only when complete, so only complete discs appear at the destination. A disc
 already at the destination is skipped unless you ask to overwrite it. It refuses `MODE2` tracks and discs with more than
 one session, which Neo Geo CD games do not use.
 
 With *Compressed* in the window, or `--mlcd` for the script, a disc becomes one `.mlcd` in place of the BIN. The three
-discs we measured came to between half and two thirds of their size. Nothing the game reads or plays is lost, the
+discs we measured came to between half and two thirds of their size. Everything the game reads or plays is kept, the
 music included. Fast Loading works as with a BIN. The converter writes the
 BIN first, compresses it, checks the `.mlcd` against it sector by sector and then removes it, so the destination needs
 room for both while a disc is converted. Only the NeoMillieCD core reads `.mlcd` files: keep the BIN for other cores and
@@ -374,13 +454,13 @@ Download the zip for your system and unzip it:
 
 Each program is a PyInstaller build that carries its own Python interpreter, the Tcl/Tk toolkit that draws the window,
 and the libraries Python uses, such as zlib. The Linux program also
-carries the X11, fontconfig and FreeType libraries the window needs. You install nothing to run it, which is why each
-zip is 7 to 9 MB, against 56 KB for the scripts. ffmpeg and chdman are not inside: see [ffmpeg and
+carries the X11, fontconfig and FreeType libraries the window needs. It runs as downloaded, which is why each
+zip is 7 to 9 MB, against 56 KB for the scripts. ffmpeg and chdman come separately: see [ffmpeg and
 chdman](#ffmpeg-and-chdman). The licences of everything inside are in `THIRD-PARTY-LICENSES.txt`, in each zip.
 
-The programs are not signed. The first time, Windows SmartScreen asks: choose *More info*, then *Run anyway*. On macOS,
+The programs are unsigned. The first time, Windows SmartScreen asks: choose *More info*, then *Run anyway*. On macOS,
 open the app once, close the message that it cannot be checked, then in System Settings, Privacy & Security, choose
-*Open Anyway*. There is no build for Intel Macs: use the script below with Python.
+*Open Anyway*. Intel Macs use the script below with Python.
 
 #### Step by step
 
@@ -407,7 +487,7 @@ open the app once, close the message that it cannot be checked, then in System S
    ![chdman located: every disc is pending](img/converter-step3-tools.png)
 
 5. Press *Convert*. The *Disc* bar follows the disc being converted, and *Total* the whole list. *Cancel* stops: the
-   disc being converted is left out entirely, with nothing half written, and the discs already done stay.
+   disc being converted is dropped whole, and the discs already done stay.
 
    ![Two discs done, the third converting](img/converter-step4-converting.png)
 
@@ -433,7 +513,7 @@ it for one disc. On Linux the window may need the distribution's `python3-tk`.
 
 ### ffmpeg and chdman
 
-Neither comes with the converter. It looks for each beside the converter and on the PATH, and in the window you can
+Both are separate downloads. The converter looks for each beside the converter and on the PATH, and in the window you can
 point to them with *Locate…*.
 
 | Needed for | Windows | macOS | Debian and Ubuntu |
@@ -455,7 +535,7 @@ up, timed by the core itself on one Pocket.
 | On | On | 16 MHz | 24.5 s |
 | On | On | 24 MHz | 23.6 s |
 
-Fast Loading is on by default. It saves the most time but is still in beta. For loads like the original console's, turn
+Fast Loading is on by default. It saves the most time. For loads like the original console's, turn
 it off and pick the console with CD/CDZ. The CPU Overclock shortens loads only a little; it is mainly for the slowdown in
 busy scenes, and 12 MHz is the original.
 
@@ -482,8 +562,8 @@ While a state is saved or loaded the game stops. The CD core's state is 3 to 3.6
 loading one takes a while; the disc's music goes quiet and returns afterwards. The cartridge core's state is far smaller.
 States made with 0.6.1 do not load in 0.6.2.
 
-A state holds the console and not the files on the SD card: load it with the same game, and on the CD core with the
-same disc. It does not replace the game's own save, which is written as described above.
+A state holds the console's contents and leaves the files on the SD card as they are: load it with the same game, and
+on the CD core with the same disc. The game's own save is written as described above.
 
 ## Things a game does that look like faults
 
@@ -492,11 +572,11 @@ shorter time when a round ends. The game does this itself: it switches the pictu
 voices for the fighters', a quarter of a megabyte copied by the processor. A real console spends the same time. With the
 CPU Overclock at 24 MHz the copy, and the black screen, are shorter.
 
-The UniBIOS's SYSTEM item shows a console type and lets you change it, but in these cores it has no effect. AES/MVS
-decides on cartridges and CD/CDZ on discs.
+The UniBIOS's SYSTEM item shows a console type and lets you change it; in these cores the console type comes from
+AES/MVS on cartridges and CD/CDZ on discs.
 
 The game restarts when you change AES/MVS, Region, CD/CDZ, Fast Loading or the CPU Overclock. The restart is how the new setting
-takes effect, not a crash.
+takes effect.
 
 ## When something goes wrong
 
@@ -505,7 +585,7 @@ takes effect, not a crash.
 | The CD BIOS says there is no disc | The `.cue` names exactly one `.bin`, in the same folder and with the same spelling. Its tracks are `MODE1/2352` or `AUDIO`. A CUE with `WAVE` files, several `FILE` lines or `MODE1/2048` needs the [converter](#disc-images) |
 | A disc stops loading or misbehaves with Fast Loading on | Turn Fast Loading off and try again |
 | A cartridge game stops with an error about a slot with no file | Its folder in `Assets/ng/common/` has the name the list expects, and holds every file named in [Cartridge games](#cartridge-games) |
-| The picture stays frozen after you pick another game | From one `.mlz` or `.neo` game to another, choose Quit first |
+| A cartridge game stops partway on the loading bar after a change from the menu | Choose Quit and open the game again |
 | A save is gone | The core was left without Quit. See [Saves](#saves) |
 | Region has no effect on a cartridge | It needs the UniBIOS |
 | The picture is cut at the left or right | Turn 320/304 H Video Output on, or move it with Screen X Position |

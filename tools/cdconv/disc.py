@@ -290,13 +290,14 @@ HINTS = {
     ("chdman", "Windows"): "chdman.exe comes with MAME for Windows (mamedev.org): put it beside this program",
     ("ffmpeg", "Darwin"): "brew install ffmpeg",
     ("chdman", "Darwin"): "brew install rom-tools",
+    ("lithogen", "Linux"): "build lithogen from https://github.com/carmiker/lithogen and put it beside this program or on the PATH",
     ("ffmpeg", "Linux"): "on Debian and Ubuntu: sudo apt install ffmpeg",
     ("chdman", "Linux"): "on Debian and Ubuntu: sudo apt install mame-tools",
 }
 
 
 def install_hint(tool: str, system: str = platform.system()) -> str:
-    """How to get ffmpeg or chdman on this system."""
+    """How to get ffmpeg, chdman or lithogen on this system."""
     return HINTS.get((tool, system)) or HINTS[(tool, "Linux")]
 
 

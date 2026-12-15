@@ -21,7 +21,7 @@ module tb_cartneo;
     localparam int  HOLD      = 300000;
     localparam logic [31:0] REG_CORE_RESET_ADDR = 32'hF000_0100;   // apf_regs.svh REG_CORE_RESET
 
-    localparam int SETREGS [5] = '{'h30C, 'h310, 'h314, 'h400, 'h408};
+    localparam int SETREGS [10] = '{'h30C, 'h310, 'h314, 'h400, 'h404, 'h408, 'h40C, 'h410, 'h500, 'h504};
     localparam string RN [5] = '{"P", "S", "M", "V1", "C"};
     localparam logic [31:0] RB [5] = '{32'h1000_0000, 32'h10C0_0000, 32'h10F8_0000, 32'h2000_0000, 32'h4000_0000};
 
@@ -733,6 +733,42 @@ module tb_cartneo;
         check(!rg_own, "the port was not given back");
     endtask
 
+    // A .neo with no block: the settings come from its header, as q.txt says (prepare.py). The files are headers alone,
+    // so the first region's read fails and the core stays in reset: the settings are written before it
+    task automatic test_header_settings();
+        int fd, n, code, rows;
+        int unsigned reg_, val;
+        int unsigned regs[$], vals[$];
+        string file;
+        set_t want, got;
+        begin_test("test_header_settings");
+        fd = $fopen("q.txt", "r");
+        rows = 0;
+        while ($fscanf(fd, "%s %d", file, n) == 2) begin
+            regs = {}; vals = {};
+            for (int i = 0; i < n; i++) begin
+                code = $fscanf(fd, "%h %h", reg_, val);
+                regs.push_back(reg_); vals.push_back(val);
+            end
+            restart(file);
+            foreach (regs[i]) host.bfm.write32(32'hF000_0000 + regs[i], vals[i]);
+            repeat (20) @(posedge clk96);
+            want = settings();
+            restart(file);
+            ac = 1;
+            repeat (3 * HOLD) @(posedge clk74);
+            // Bits 0 and 14 of status are load and reset state, not settings: this run loads the file, the want run does not
+            got = settings();
+            got.status[14] = want.status[14];
+            got.status[0] = want.status[0];
+            check(got === want, $sformatf("%s: cfg %h v2 %h/%h, expected %h %h/%h", file, cfg, v2o, v2m,
+                                                 want.cfg, want.v2o, want.v2m));
+            rows++;
+        end
+        $fclose(fd);
+        check(rows > 25, "q.txt was not read");
+    endtask
+
     // ---- Sequence ----
     initial begin
         for (int i = 0; i < 32768; i++) bak[i] = 0;
@@ -754,6 +790,7 @@ module tb_cartneo;
         test_done_stale();
         test_save_window();
         test_ss_asking();
+        test_header_settings();
 
         if (errors != 0) $fatal(1, "%0d failures in %0d tests", errors, tests);
         $display("cartneo: %0d tests passed, %0d checks, at most %0d blocks in the loader's ring, %0d ring accesses", tests, checks, max_blocks, ring_ops);

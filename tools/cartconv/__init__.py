@@ -5,8 +5,8 @@
 # the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 
-"""Cartridge games for the NeoMillie core: Darksoft folders and .zip sets, .neo and .mlz files, to .mlz, .neo or a
-Darksoft folder. The files are in formats.py, the game list's settings in games.py (generated), the command in cli.py.
+"""Cartridge games for the NeoMillie core: Darksoft folders and .zip sets, MAME .zip sets (through lithogen), .neo and
+.mlz files, to .mlz, .neo or a Darksoft folder. The files are in formats.py, the game list's settings in games.py (generated), the command in cli.py.
 
 A game is converted whole in memory (a 100 MB game is fine) and written as NAME.EXT.part, or into .NAME.partial for a
 Darksoft folder; the file is read back and compared with the source, and only then renamed. An error or a cancel leaves
@@ -17,11 +17,15 @@ import os
 import re
 import shutil
 import struct
+import subprocess
+import tempfile
 import zipfile
 from concurrent.futures import ProcessPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
+
+from cdconv.disc import NO_WINDOW, find_tool, install_hint
 
 from . import formats, games, quirks
 from .formats import Cancelled, ConvertError
@@ -65,9 +69,61 @@ def is_game_zip(p: Path) -> bool:
     return all(n in names for n in NEEDED)
 
 
+def is_mame_zip(p: Path) -> bool:
+    """A .zip that is not a Darksoft set: a MAME romset, which lithogen turns into a .neo."""
+    return p.suffix.lower() == ".zip" and zipfile.is_zipfile(p) and not is_game_zip(p)
+
+
+def needs(source: Path) -> set:
+    """The external tools a game needs."""
+    return {"lithogen"} if is_mame_zip(Path(source)) else set()
+
+
+def _zip_with_crc(zip_path: Path, crc: int, skip: list) -> Optional[Path]:
+    """A zip beside zip_path, not in skip, that holds a file with this CRC-32."""
+    for p in sorted(zip_path.parent.glob("*.zip")):
+        if p == zip_path or p in skip:
+            continue
+        try:
+            with zipfile.ZipFile(p) as z:
+                if any(i.CRC == crc for i in z.infolist()):
+                    return p
+        except (OSError, zipfile.BadZipFile):
+            pass
+    return None
+
+
+def run_lithogen(zip_path: Path, workdir: Path, lithogen: Optional[str]) -> Path:
+    """lithogen's .neo of a MAME zip, in workdir. A split-set clone finds its parent beside it; a set whose parent
+    lithogen does not know is found by the CRC of the ROM it misses."""
+    if not lithogen:
+        raise ConvertError(f"{zip_path.name}: a MAME set needs lithogen, on the PATH or beside this program "
+                           f"({install_hint('lithogen')})")
+    out = workdir / f"{zip_path.stem}.neo"
+    base = [lithogen, "-o", str(out)]
+
+    def run(extra):
+        r = subprocess.run(base + extra + [str(zip_path)], capture_output=True, text=True, errors="replace", **NO_WINDOW)
+        say = (r.stderr.strip() or r.stdout.strip()).replace(f"{zip_path}: ", "")
+        return r.returncode == 0 and out.is_file(), say
+    ok, say = run([])
+    parents = []
+    while not ok and len(parents) < 4:
+        # "missing ROM: NAME (crc XXXXXXXX)": the zip beside this one that holds that CRC is its parent
+        m = re.search(r"missing ROM: .*\(crc ([0-9a-fA-F]{8})\)", say)
+        found = m and _zip_with_crc(zip_path, int(m.group(1), 16), parents)
+        if not found:
+            break
+        parents.append(found)
+        ok, say = run([x for p in parents for x in ("-p", str(p))])
+    if not ok:
+        raise ConvertError(f"{zip_path.name}: lithogen failed: {say or 'no message'}")
+    return out
+
+
 def find_games(paths: Iterable[Path]) -> List[Path]:
     """Files as given. A folder is one game when it holds prom and crom0, and is not searched further; else it is
-    searched for such folders, .neo and .mlz files and .zip sets, below it."""
+    searched for such folders, .neo and .mlz files and .zip files (Darksoft or MAME sets), below it."""
     out, seen = [], set()
 
     def add(p):
@@ -81,7 +137,7 @@ def find_games(paths: Iterable[Path]) -> List[Path]:
         for c in sorted(folder.iterdir(), key=lambda c: c.name.lower()):
             if c.is_dir():
                 walk(c)
-            elif c.suffix.lower() in (".neo", ".mlz") or (c.suffix.lower() == ".zip" and is_game_zip(c)):
+            elif c.suffix.lower() in (".neo", ".mlz") or (c.suffix.lower() == ".zip" and zipfile.is_zipfile(c)):
                 add(c)
     for p in map(Path, paths):
         walk(p) if p.is_dir() else add(p)
@@ -126,8 +182,8 @@ def set_of(source: Path) -> str:
 def settings_for(game: Game, set_name: Optional[str] = None):
     """(registers, how) for a game: the file's own block; else the game list's, by the set's name, or by a name like
     it that fits sets of one answer; else MiSTer's table by NGH (the header's, or the word at 0x108 of P, low byte
-    first as the 68K ROM file holds it); and then, when the game has a V2 region and the registers are not there, the V2
-    ones from the sizes of V1 and V2. (None, "") when nothing fits."""
+    first as the 68K ROM file holds it); and then, when the game has a V2 region, the V2 registers
+    from the sizes of V1 and V2 where the registers are missing or are for another V1 (a block's own stay). (None, "") when nothing fits."""
     got, how = None, ""
     if game.have is not None:
         got, how = dict(game.have), "file"
@@ -146,8 +202,12 @@ def settings_for(game: Game, set_name: Optional[str] = None):
     v1, v2 = len(game.parts["V1"]), len(game.parts["V2"])
     if v2 and 0 < v1 < 1 << 24:
         extra = {0x30C: 1, 0x310: v1, 0x314: (1 << (v2 - 1).bit_length()) - 1}
-        if any(k not in (got or ()) for k in extra):
-            got = {**extra, **(got or {})}
+        # a block's registers were written for this file, and the list's hold while its V1 is the list's; a list offset
+        # that is not this file's V1 size is for another layout (Darksoft's), and the sizes win
+        theirs = game.have is None and (got or {}).get(0x310, v1) != v1
+        new = {**(got or {}), **extra} if theirs else {**extra, **(got or {})}
+        if new != got:
+            got = new
             how = how or "v2"
     return got, how
 
@@ -200,9 +260,13 @@ def assign_names(sources: List[Path], names: Optional[list] = None, fmt: str = "
     return [(r[0], r[1], r[2]) for r in rows]
 
 
-def load(source: Path) -> Game:
-    """The game in a folder, a .zip, a .neo or an .mlz; a ValueError, OSError or BadZipFile says what is wrong."""
+def load(source: Path, tools: Optional[Dict[str, str]] = None) -> Game:
+    """The game in a folder, a .zip, a .neo or an .mlz; a ValueError, OSError or BadZipFile says what is wrong. A MAME
+    zip goes through lithogen, from tools["lithogen"] or the PATH."""
     p = Path(source)
+    if is_mame_zip(p):
+        with tempfile.TemporaryDirectory() as tmp:
+            return load(run_lithogen(p, Path(tmp), find_tool("lithogen", (tools or {}).get("lithogen"))))
     if p.is_dir() or p.suffix.lower() == ".zip":
         if p.is_dir():
             files = {f.name.lower(): f.read_bytes() for f in p.iterdir() if f.is_file()}
@@ -259,9 +323,10 @@ def _clash(source: Path, out: Path) -> bool:
     return out.is_dir() and any(_same(p, out) for p in Path(source).resolve().parents)
 
 
-def convert(source, dest, name, fmt, overwrite=False, progress=None, cancel=None, pool=None, set_name=None) -> Result:
+def convert(source, dest, name, fmt, overwrite=False, progress=None, cancel=None, pool=None, set_name=None,
+            tools=None) -> Result:
     """Convert one game into dest: dest/name.mlz, dest/name.neo, or the folder dest/name. An existing one is skipped
-    unless overwrite is set. progress gets 0 to 1; a set cancel raises Cancelled."""
+    unless overwrite is set. progress gets 0 to 1; a set cancel raises Cancelled. tools maps lithogen to its path."""
     source, dest = Path(source), Path(dest)
     if fmt not in FORMATS:
         raise ConvertError(f"{fmt!r}: the format is mlz, neo or darksoft")
@@ -287,7 +352,7 @@ def convert(source, dest, name, fmt, overwrite=False, progress=None, cancel=None
     part = dest / f".{name}.partial" if fmt == "darksoft" else dest / f"{name}.{fmt}.part"
     try:
         tell(0.0)
-        game = load(source)
+        game = load(source, tools)
         settings, how = settings_for(game, set_name)
         raw = sum(map(len, game.parts.values()))
         dest.mkdir(parents=True, exist_ok=True)

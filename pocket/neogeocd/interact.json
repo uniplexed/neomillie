@@ -54,7 +54,7 @@
                 ]
             },
             {
-                "name": "Fast Loading (beta)",
+                "name": "Fast Loading",
                 "id": 17,
                 "type": "check",
                 "enabled": true,

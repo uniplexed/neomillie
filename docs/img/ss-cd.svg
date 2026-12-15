@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 390" width="980" role="img">
+<title>CD core: compressed save state</title>
+<desc>Saving runs top to bottom; loading runs the same path backwards.</desc>
+<style>
+svg{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.bg{fill:#fbfaf7}.t{font-size:14px;font-weight:600;fill:#24231f}.s{font-size:12px;fill:#62605a}
+.band{font-size:11.5px;font-weight:700;letter-spacing:.09em;fill:#62605a}
+.box{stroke:#c9c6bc;stroke-width:1}.a{stroke:#85837c;stroke-width:1.4;fill:none}.ah{fill:#85837c}
+.host{fill:#ececea}.cd{fill:#e3ecf8}.con{fill:#e3f1e5}.out{fill:#f7ead9}.mem{fill:#eee6f4}
+@media (prefers-color-scheme:dark){
+.bg{fill:#1c1b19}.t{fill:#ecebe6}.s,.band{fill:#a3a19a}.box{stroke:#4a4944}.a{stroke:#8f8d86}.ah{fill:#8f8d86}
+.host{fill:#2c2c2a}.cd{fill:#22303f}.con{fill:#22362a}.out{fill:#3c3020}.mem{fill:#33283a}
+}
+</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<rect class="bg" width="980" height="390"/>
+<text class="band" x="14" y="24">CONSOLE</text>
+<rect class="box con" x="14" y="34" width="952" height="78" rx="8"/><text class="t" x="27" y="58">Console (frozen)</text><text class="s" x="27" y="77">scan chains, M10K RAMs, memory regions</text>
+<text class="band" x="14" y="150">SAVE STATE</text>
+<rect class="box cd" x="14" y="160" width="308" height="78" rx="8"/><text class="t" x="27" y="184">ss_engine</text><text class="s" x="27" y="203">serves the state as a blob</text>
+<rect class="box cd" x="336" y="160" width="308" height="78" rx="8"/><text class="t" x="349" y="184">cd_ss_mlz</text><text class="s" x="349" y="203">header, size, checks</text>
+<rect class="box cd" x="658" y="160" width="308" height="78" rx="8"/><text class="t" x="671" y="184">millielz</text><text class="s" x="671" y="203">LZMA, shared with the disc reader</text>
+<text class="band" x="14" y="276">MEMORY AND POCKET</text>
+<rect class="box mem" x="14" y="286" width="469" height="78" rx="8"/><text class="t" x="27" y="310">SDRAM staging</text><text class="s" x="27" y="329">compressed stream</text>
+<rect class="box host" x="497" y="286" width="469" height="78" rx="8"/><text class="t" x="510" y="310">Pocket</text><text class="s" x="510" y="329">save state file</text>
+<path class="a" marker-end="url(#ah)" d="M168 112 L168 158"/>
+<path class="a" marker-end="url(#ah)" d="M322 199 L334 199"/>
+<path class="a" marker-end="url(#ah)" d="M644 199 L656 199"/>
+<path class="a" marker-end="url(#ah)" d="M658 211 L646 211"/>
+<path class="a" marker-end="url(#ah)" d="M366 238 L366 284"/>
+<path class="a" marker-end="url(#ah)" d="M483 325 L495 325"/>
+</svg>

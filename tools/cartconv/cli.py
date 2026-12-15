@@ -13,7 +13,7 @@ import pathlib
 import cartconv
 from cartconv import ConvertError
 
-USAGE = "python cart_convert.py SOURCE... DEST [--format mlz|neo|darksoft] [--overwrite]"
+USAGE = "python cart_convert.py SOURCE... DEST [--format mlz|neo|darksoft] [--overwrite] [--lithogen PATH]"
 
 
 def main(argv):
@@ -27,6 +27,7 @@ def main(argv):
     ap.add_argument("--format", choices=cartconv.FORMATS, help="mlz (the default), neo, or darksoft")
     ap.add_argument("--overwrite", action="store_true", help="write over a game already in DEST")
     ap.add_argument("--name", help="the output's name, with one game only")
+    ap.add_argument("--lithogen", help="the path of lithogen, which turns a MAME .zip into a game (else the PATH)")
     ap.add_argument("--set", dest="set_name", help="the set's name for the game list's settings, with one game only")
     a = ap.parse_args(argv)
     if len(a.paths) < 2:
@@ -52,7 +53,8 @@ def main(argv):
         try:
             if error:
                 raise ConvertError(error)
-            r = cartconv.convert(source, dest, name, fmt, overwrite=a.overwrite, set_name=a.set_name)
+            r = cartconv.convert(source, dest, name, fmt, overwrite=a.overwrite, set_name=a.set_name,
+                                tools={"lithogen": a.lithogen} if a.lithogen else None)
         except (ConvertError, OSError) as e:
             print(f"{source}: {e}", flush=True)
             failed = True

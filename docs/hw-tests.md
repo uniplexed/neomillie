@@ -439,6 +439,92 @@ Same test core, `NeoMillieMLZ`, from Puzzle De Pon to NAM-1975 without Quit.
 
 Both changes were reverted, so 0.6.2 ships the reader the game tests above ran. The cause is not known.
 
+### Cartridge core, `.neo` files with the NGH number and V2 apart (2026-12-13)
+
+`NeoMillie` (`Cores/uniplexed.NeoMillie`, the released 0.6.2). Eight `.neo` files made from the card's `.mlz` games, with
+the converter now writing the NGH number and, for NAM-1975, V2 as its own region (1.5 MB), each read back equal to its
+`.mlz`. The test asked for was `NAM-1975.neo`, the first `.neo` with a V2 region run on the Pocket.
+
+The owner's words: "funciono el .neo". Sound effects and voices were not reported separately. None of the files has been
+tried on MiSTer or a NeoSD.
+
+### Cartridge core, the freeze on changing from one `.mlz` game to another (2026-12-14)
+
+`NeoMillie` (`Cores/uniplexed.NeoMillie`, the released 0.6.2, as installed on the card on 2026-12-13). During the frozen
+picture after picking a second `.mlz` game from the core's menu, the Pocket's menu still opens. Quit works and leaves the
+core; Reset Core does nothing visible. So the Pocket's own side is not hung: either it no longer answers the core's read
+of the new file, or the core never gets the new file to read, and a reset alone does not bring it back.
+
+### Cartridge core, `.neo` files from another tool, with no settings block (2026-12-14)
+
+`NeoMillieNEO` (`Cores/uniplexed.NeoMillieNEO`, test build 0.6.3 dated 2026-12-14, bitstream of 2d17535: 14,122 ALMs, 283
+M10K, timing met), on the owner's SD. Eight `.neo` files made by lithogen 0.1.0 (built here from its source) from the
+owner's MAME romset zips, none with our block, so the core took every setting from the header: `mslug.neo` (no
+protection), `nam1975.neo` (V2 as its own region), `kof99.neo` and `garou.neo` (SMA), `mslug5.neo` and `svc.neo` (PVC),
+`kof97.neo` (no graphics wait, which the game list gives it) and `puzzldpr.neo` (made with its parent zip). Games
+changed with Quit in between.
+
+The owner's words: "funcion todos los juegos". Changing from one `.neo` to another from the core's menu freezes, the
+known issue of one-file games. First load of a `.neo`: the Pocket's own bar runs briefly, then the core's.
+
+The same core and card, then three `.neo` files from the owner's Geolith set (MAME based), which another tool made:
+`The King of Fighters 2000 (not encrypted).neo` (5 MB of P, no SMA: the 0x257 row now gives CMC alone), `Metal Slug 3
+(NGH-2560).neo` (5 MB of P, no SMA: CMC from the 0x256 row) and `Ghost Pilots (NGM-020 ~ NGH-020).neo` (V1 1.5 MB and V2
+512 KB, split otherwise than our conversion). The owner's words: "funcionaron los tres de geolith".
+
+### Cartridge core, changing from one `.neo` game to another with other slot parameters (2026-12-14)
+
+Two copies of `NeoMillieNEO` (test build 0.6.3 dated 2026-12-14, bitstream of 2d17535), identical except data slot 0's
+`parameters` in `data.json`, each with `mslug.neo` and `nam1975.neo` in its own Assets folder:
+
+- `NeoMillieR1` (`Cores/uniplexed.NeoMillieR1`), `0x1DB` (read-only added): changing from `mslug.neo` to `nam1975.neo`
+  from the core's menu freezes, as with `0x1D3`.
+- `NeoMillieR2` (`Cores/uniplexed.NeoMillieR2`), `0x0D3` (no full bitstream reload on change): the same change works.
+  The owner's words: "3 funciona".
+- `NeoMillieR2`: a memory card save made in the game, then Quit, the core again and a load, keeps the save. The owner's
+  words: "4 funciona".
+- `NeoMillieR2`, with `Puzzle De Pon.mlz` and `NAM-1975.mlz` (0.6.2 files) added to its folder: changing from one `.mlz`
+  game to another from the menu works. The owner's words: "mlz tambien funciona".
+- `NeoMillieR2`, with three Darksoft games added (instance JSONs for Puzzle De Pon!, Metal Slug and V-Liner, their
+  folders in `Assets/ng/common`): changing from the menu works from one JSON game to another, from a JSON game to
+  `NAM-1975.mlz`, and from `Puzzle De Pon.mlz` to the Puzzle De Pon! JSON. The owner's words: "1 2 3 ok".
+- `NeoMillieR2`, memory card saves across a change from the menu: after a save in `nam1975.neo`, changing to
+  `mslug.neo` (which held its own save) stopped once at 15 % on the core's load bar, in the V region by the file's
+  sizes. After Quit, opening `mslug.neo` loaded it with its save, and the same change without a save worked. The
+  change after a save then worked in both directions in every repeat the owner ran ("todas cargaron bien, ninguna se
+  quedó pegada"). The one stop has no explanation yet. The suspect is a race between the host's save transfer on the
+  change and `cart_file`'s region reads.
+
+### Both cores, 0.6.2 save states in 0.6.3 (2026-12-15)
+
+The save states already on the card came from development builds (tags `BFA5362F` and `AE27F372` in the cartridge core,
+three others in the CD core) and did not load in 0.6.3; they were deleted. The published 0.6.2 cores
+(`Cores/uniplexed.NeoMillie` and `Cores/uniplexed.NeoMillieCD`, version 0.6.2 dated 2026-12-12, the release zips) then
+made one save state each of 2020 Super Baseball: the cartridge game in NeoMillie (tag `4BEDBBBD`) and the CD game in
+NeoMillieCD (tag `C55D262A`). With the 0.6.3 cores installed over them (version 0.6.3 dated 2026-12-15, bitstreams of
+de49415, netlists ordered by `tools/ss_order/`, data slot 0 `0x0D3` in the cartridge core), both save states loaded. The
+owner's words: "cargaron los dos bien". Loading the CD core's state felt quicker than a save; it was not timed. The
+owner's words: "carga mas rapido lo senti en la prueba".
+
+### Cartridge core 0.6.3, changing games from the menu (2026-12-15)
+
+NeoMillie 0.6.3 dated 2026-12-15 (`Cores/uniplexed.NeoMillie`, bitstream of de49415, data slot 0 `0x0D3`): changing
+from the core's menu works from a `.mlz` game to a Darksoft game, from the Darksoft game to SVC Chaos as a `.neo`, and
+back. SVC Chaos loads and plays. The owner's words: "todo funcionó bien". Memory cards across a change were not
+repeated: they passed with `NeoMillieR2`, which has the same slot parameters.
+
+### CD core 0.6.3, Fast Loading on every disc (2026-12-15)
+
+NeoMillieCD 0.6.3 dated 2026-12-15 (`Cores/uniplexed.NeoMillieCD`), Fast Loading on (the default, never changed on this
+card), UniBIOS: every disc on the card loads and runs. The owner's words: "funcionan todos los discos". Fast Loading
+leaves beta in 0.6.3.
+
+### CD core 0.6.3, music with Fast Loading off (2026-12-15)
+
+NeoMillieCD 0.6.3 dated 2026-12-15 (`Cores/uniplexed.NeoMillieCD`), UniBIOS, Fast Loading off: the disc's music plays.
+The owner's words: "musica funciona". The original `neocd.bin` was not tried again; only the UniBIOS files are the
+supported ones.
+
 ---
 
 NeoMillie is free. If it is useful to you, [donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=A72RAVHX98628).

@@ -15,7 +15,7 @@ svg{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
 <circle class="n" cx="33" cy="99" r="10"/><text class="nt" x="33" y="103" text-anchor="middle">1</text><text class="i" x="56" y="104">Reset Core</text><text class="v" x="538" y="104" text-anchor="end"></text>
 <circle class="n" cx="33" cy="125" r="10"/><text class="nt" x="33" y="129" text-anchor="middle">2</text><text class="i" x="56" y="130">CD/CDZ</text><text class="v" x="538" y="130" text-anchor="end">Off</text>
 <circle class="n" cx="33" cy="151" r="10"/><text class="nt" x="33" y="155" text-anchor="middle">3</text><text class="i" x="56" y="156">Region</text><text class="v" x="538" y="156" text-anchor="end">US</text>
-<circle class="n" cx="33" cy="177" r="10"/><text class="nt" x="33" y="181" text-anchor="middle">4</text><text class="i" x="56" y="182">Fast Loading (beta)</text><text class="v" x="538" y="182" text-anchor="end">On</text>
+<circle class="n" cx="33" cy="177" r="10"/><text class="nt" x="33" y="181" text-anchor="middle">4</text><text class="i" x="56" y="182">Fast Loading</text><text class="v" x="538" y="182" text-anchor="end">On</text>
 <circle class="n" cx="33" cy="203" r="10"/><text class="nt" x="33" y="207" text-anchor="middle">5</text><text class="i" x="56" y="208">CPU Overclock</text><text class="v" x="538" y="208" text-anchor="end">12 MHz (original)</text>
 <circle class="n" cx="33" cy="229" r="10"/><text class="nt" x="33" y="233" text-anchor="middle">6</text><text class="i" x="56" y="234">Lid Open</text><text class="v" x="538" y="234" text-anchor="end">Off</text>
 <text class="g" x="56" y="269">VIDEO</text>

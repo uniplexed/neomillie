@@ -7,7 +7,7 @@
 
 """The project's logo, from the core's icon: python tools/make_logo.py OUT.svg|OUT.png|OUT.ico|OUT.icns [--cd]
 
-Millie's pixels from make_icon.py, in her colours, with a line drawn around her: outside the drawing stays
+Millie's pixels from make_icon.py, in her colours, her console beside her: outside her outline stays
 transparent, so the logo reads on a light or a dark page. An .svg is the logo; a .png (256 pixels), an .ico
 (16, 32, 48 and 256 pixels) or an .icns (128, 256 and 512 pixels) is the converter's icon, its pixels
 scaled by a whole number and centred, or sampled below 36 pixels. Every image is a PNG, which Windows and macOS
@@ -17,23 +17,15 @@ import struct
 import sys
 import zlib
 
-from make_icon import CART, DISC, DISC_X, DISC_Y, SIZE
+from make_icon import SIZE, art
 
 LINE, FACE, EAR, EAR_SHADE, EYE, GLINT = "#2b2320", "#fbf4e6", "#c9a578", "#a8855c", "#2b2320", "#ffffff"
 NOSE, HARNESS, TONGUE = "#2b2320", "#3a3a44", "#e8818f"
-DISC_FACE, DISC_RING, DISC_LINE = "#b9c4cf", "#8796a5", "#2b2320"
-COLOUR = {"#": FACE, "+": EAR, "-": EAR_SHADE, "o": EYE, "*": GLINT, "n": NOSE, "h": HARNESS, "t": TONGUE,
-          "d": DISC_FACE, "e": DISC_RING, "k": DISC_LINE, "g": GLINT}
-
-
-def art(cd):
-    rows = [list(r) for r in CART]
-    if cd:
-        for j, row in enumerate(DISC):
-            for i, c in enumerate(row):
-                if c != "/":
-                    rows[DISC_Y + j][DISC_X + i] = {"+": "d", "-": "e", ".": "g", "#": "k"}[c]
-    return rows
+DISC_FACE, DISC_RING = "#b9c4cf", "#8796a5"
+NG_TOP, NG_BODY, NG_CART, NG_STRIPE, NG_LABEL = "#6b6b78", "#3a3a44", "#55555f", "#3d8fe0", "#e0b23c"
+COLOUR = {"K": LINE, "#": FACE, "+": EAR, "-": EAR_SHADE, "*": GLINT, "h": HARNESS, "t": TONGUE,
+          "k": LINE, "a": NG_BODY, "s": NG_TOP, "c": NG_CART, "b": NG_STRIPE, "l": NG_LABEL,
+          "d": DISC_FACE, "e": DISC_RING, "g": GLINT}
 
 
 def outside(rows):
@@ -49,13 +41,10 @@ def outside(rows):
 
 
 def colour(rows, out, x, y):
-    """The pixel's colour, or None for the transparent outside. The outside pixels that touch her get the
-    line, so the logo reads on a light page as on a dark one."""
-    c = rows[y][x]
+    """The pixel's colour, or None for the transparent outside."""
     if (x, y) in out:
-        near = [(x + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]
-        return LINE if any(0 <= i < SIZE and 0 <= j < SIZE and (i, j) not in out for i, j in near) else None
-    return COLOUR.get(c, FACE)      # an off pixel inside her is fur too
+        return None
+    return COLOUR.get(rows[y][x], FACE)      # an off pixel inside her is fur too
 
 
 def svg(cd):

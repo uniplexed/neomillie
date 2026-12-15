@@ -1,6 +1,17 @@
 # Changelog
 
-The 0.6.2 changes are in the [README](../README.md#what-is-new-in-062).
+The 0.6.3 changes are in the [README](../README.md#what-is-new-in-063).
+
+## What is new in 0.6.2
+
+| Core | New | What it does |
+|---|---|---|
+| Both | Compressed games | The cartridge core takes `.mlz` files and the CD core `.mlcd` discs; see [Compressed games](../README.md#compressed-games-with-millielz) |
+| Both | Autofire | L or R can be a turbo key: while it is held, A to D repeat 10, 15 or 30 times a second |
+| Cartridge | One file per game | A game can be a single `.neo` or `.mlz` file, with a loading bar while the core reads it |
+| Cartridge | One game list | Clone sets are in the main list again, and the `_alternatives` folder is gone |
+
+Save states made with 0.6.1 do not load in 0.6.2. Saves made inside a game, on the memory card, are not affected.
 
 ## What is new in 0.6.1
 

@@ -7,8 +7,8 @@
 
 """The NeoMillie Converter: python converter_gui.py, or the NeoMillie Converter program.
 
-Two tabs with the same options: Cartridges (Darksoft folders and .zip sets, .neo and .mlz, to .mlz, .neo or a Darksoft
-folder) and Discs (disc images to the CD core's CUE and BIN, or .mlcd). Add files or folders, pick the destination (with
+Two tabs with the same options: Cartridges (Darksoft folders and .zip sets, MAME .zip sets through lithogen, .neo and
+.mlz, to .mlz, .neo or a Darksoft folder) and Discs (disc images to the CD core's CUE and BIN, or .mlcd). Add files or folders, pick the destination (with
 SD card layout on, the SD card's root), and Convert. The engines are the cartconv and cdconv packages, the same as
 cart_convert.py and cd_convert.py use, one game at a time in a worker thread. The settings are kept in converter.json, in
 the system's folder for settings, where the disc converter kept them. --selftest runs the engines' checks, then the
@@ -41,6 +41,7 @@ CART_CARD = Path("Assets/ng/uniplexed.NeoMillie")
 CART_COMMON = Path("Assets/ng/common")
 DISC_CARD = Path("Assets/ngcd/common")
 TOOLS = ("ffmpeg", "chdman")
+CART_TOOLS = ("lithogen",)
 CART_FORMATS = (("mlz", "Compressed (.mlz)"), ("neo", "One file (.neo)"), ("darksoft", "Darksoft folder"))
 
 
@@ -78,16 +79,51 @@ def sd_dest(dest: Path, sd_layout: bool, subdir: Path) -> Path:
     return dest / subdir
 
 
-class CartKind:
+class Tools:
+    """The Tools box of a tab: where each external program is, from converter.json, beside this program or the PATH."""
+    has_tools = True
+    tools = ()
+
+    def build_tools(self, tab, frame):
+        box = ttk.LabelFrame(tab, text="Tools", padding=8)
+        box.pack(fill="x", padx=8, pady=(8, 0), after=frame)
+        tab.tools_frame = box
+        for n, name in enumerate(self.tools):
+            self.tool_labels[name] = ttk.Label(box, wraplength=520, justify="left")
+            self.tool_labels[name].grid(row=n, column=0, sticky="w")
+            ttk.Button(box, text="Locate…", command=lambda t=name: self.locate(tab, t)).grid(row=n, column=1, padx=4)
+        box.columnconfigure(0, weight=1)
+        self.find_tools(tab)
+
+    def find_tools(self, tab):
+        for name in self.tools:
+            path = find_tool(name, self.cfg.get(name))
+            self.tool_paths[name] = path
+            self.tool_labels[name].configure(text=f"{name}: {path}" if path else f"{name}: missing. {install_hint(name)}")
+        tab.mark_needs()
+
+    def locate(self, tab, name):
+        path = filedialog.askopenfilename(parent=tab, title=f"Locate {name}")
+        if path:
+            self.cfg[name] = path
+            self.find_tools(tab)
+
+    def tool_options(self):
+        return {t: p for t, p in self.tool_paths.items() if p}
+
+
+class CartKind(Tools):
     """What the Cartridges tab does differently: the games it finds, how it names and converts them."""
     title = "Cartridges"
-    has_tools = False
+    tools = CART_TOOLS
     file_label = "Game"
     cancelled, failed = cartconv.Cancelled, cartconv.ConvertError
 
     def __init__(self, cfg):
         self.fmt = tk.StringVar(value=cfg.get("cart_format", "mlz") if cfg.get("cart_format") in cartconv.FORMATS else "mlz")
         self.keys = {"dest": "cart_dest", "sd": "cart_sd_layout"}
+        self.cfg = cfg
+        self.tool_paths, self.tool_labels = {}, {}
 
     def add_types(self):
         return [("Games", " ".join(f"*{e}" for e in cartconv.EXTENSIONS)), ("All files", "*")]
@@ -115,9 +151,10 @@ class CartKind:
         for value, text in CART_FORMATS:
             ttk.Radiobutton(box, text=text, value=value, variable=self.fmt).pack(side="left", padx=4)
         self.fmt.trace_add("write", lambda *_: tab.options_changed())
+        self.build_tools(tab, frame)
 
     def blocked(self, source):
-        return []
+        return sorted(t for t in cartconv.needs(source) if not self.tool_paths.get(t))
 
     @contextlib.contextmanager
     def context(self, opts):
@@ -128,20 +165,20 @@ class CartKind:
             yield pool
 
     def options(self):
-        return {"fmt": self.fmt.get()}
+        return {"fmt": self.fmt.get(), "tools": self.tool_options()}
 
     def run(self, source, dest, name, overwrite, opts, progress, cancel, pool):
         r = cartconv.convert(source, dest, name, opts["fmt"], overwrite=overwrite, progress=progress, cancel=cancel,
-                             pool=pool)
+                             pool=pool, tools=opts["tools"])
         return "already there" if r.skipped else "done" if r.known else "done, not in the game list"
 
     def save(self, cfg):
         cfg["cart_format"] = self.fmt.get()
 
 
-class DiscKind:
+class DiscKind(Tools):
     title = "Discs"
-    has_tools = True
+    tools = TOOLS
     file_label = "Disc"
     cancelled, failed = Cancelled, ConvertError
 
@@ -178,28 +215,7 @@ class DiscKind:
     def build(self, tab, frame):
         ttk.Checkbutton(frame, text="Compressed (.mlcd, NeoMillieCD core only)", variable=self.mlcd).grid(
             row=2, column=0, sticky="w")
-        box = ttk.LabelFrame(tab, text="Tools", padding=8)
-        box.pack(fill="x", padx=8, pady=(8, 0), after=frame)
-        tab.tools_frame = box
-        for n, name in enumerate(TOOLS):
-            self.tool_labels[name] = ttk.Label(box, wraplength=520, justify="left")
-            self.tool_labels[name].grid(row=n, column=0, sticky="w")
-            ttk.Button(box, text="Locate…", command=lambda t=name: self.locate(tab, t)).grid(row=n, column=1, padx=4)
-        box.columnconfigure(0, weight=1)
-        self.find_tools(tab)
-
-    def find_tools(self, tab):
-        for name in TOOLS:
-            path = find_tool(name, self.cfg.get(name))
-            self.tool_paths[name] = path
-            self.tool_labels[name].configure(text=f"{name}: {path}" if path else f"{name}: missing. {install_hint(name)}")
-        tab.mark_needs()
-
-    def locate(self, tab, name):
-        path = filedialog.askopenfilename(parent=tab, title=f"Locate {name}")
-        if path:
-            self.cfg[name] = path
-            self.find_tools(tab)
+        self.build_tools(tab, frame)
 
     def blocked(self, source):
         return sorted(t for t in cdconv.needs(source) if not self.tool_paths.get(t))
@@ -209,7 +225,7 @@ class DiscKind:
         yield None
 
     def options(self):
-        return {"mlcd": self.mlcd.get(), "tools": {t: p for t, p in self.tool_paths.items() if p}}
+        return {"mlcd": self.mlcd.get(), "tools": self.tool_options()}
 
     def run(self, source, dest, name, overwrite, opts, progress, cancel, pool):
         r = cdconv.convert(source, dest, name, overwrite=overwrite, tools=opts["tools"], progress=progress,

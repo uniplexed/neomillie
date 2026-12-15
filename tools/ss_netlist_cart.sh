@@ -7,7 +7,7 @@ set -e
 mkdir -p build/ss/v5
 export PATH="$PWD/tools/oss-cad-suite/bin:$PWD/tools/oss-cad-suite/lib:$PATH"
 U=upstream/NeoGeo_MiSTer/rtl
-python tools/ss_gen.py --top neogeo_pocket --work neogeo_pocket_cart "$@" \
+python tools/ss_gen.py --top neogeo_pocket --work neogeo_pocket_cart --order-like tools/ss_order/cart_0.6.2.map "$@" \
     --fix "neo_sma_pocket.sv:rst <= 0;:rst = 0;" \
   --fix "fx68k.sv:regs68L[i] <= '0;:regs68L[i] = '0;" --fix "fx68k.sv:regs68H[i] <= '0;:regs68H[i] = '0;" \
   --data $U/cpu/FX68K/microrom.mem --data $U/cpu/FX68K/nanorom.mem \

@@ -127,3 +127,53 @@ h[512:516] = b"MLZ\x01"
 h[520:544] = struct.pack("<6I", 100, 0, 0, 100, 0, 0)
 h[544:552] = struct.pack("<2I", 0xFFFFFFFF, 0)
 write("limv12.mlz", bytes(h))
+
+# A .neo with no block, as another tool writes it: the header alone, with the NGH number, the sizes and the name. The core
+# must take the settings from them as the converter does (cartconv.settings_for, the reference). q.txt lists each file and
+# its registers.
+import cartconv  # noqa: E402
+
+M = KB * KB
+ROWS = [(n, 2 * M, 0, b"") for n in (0x022, 0x050, 0x052, 0x047, 0x006, 0x257, 0x055, 0x266, 0x008, 0x3E7)]
+ROWS += [(0x263, 2 * M, 512 * KB, b""), (0x263, 2 * M, 128 * KB, b""),
+         (0x253, 9 * M, 0, b""), (0x253, 9 * M, 0, b"x" * 27 + b"A"), (0x253, 8 * M, 0, b""),
+         (0x251, 9 * M, 0, b""), (0x251, 8 * M, 0, b""), (0x271, 9 * M, 0, b""), (0x271, 8 * M, 0, b""),
+         (0x256, 9 * M, 0, b""), (0x256, 8 * M, 0, b""), (0x268, 8 * M, 0, b""), (0x268, 5 * M, 0, b""),
+         (0x268, 9 * M, 0, b""), (0x269, 8 * M, 0, b""), (0x269, 8 * M, 0, b"x" * 15 + b"S"), (0x269, 9 * M, 0, b""),
+         (0x242, 2 * M, 0, b""), (0, 2 * M, 0, b""),
+         (0x253, 8 * M, 0, b"x" * 27 + b"A"), (0x256, 5 * M, 0, b""), (0x269, 9 * M, 0, b"x" * 15 + b"S"),
+         (0x257, 9 * M, 0, b""), (0x257, 5 * M, 0, b""), (0x151, 9 * M, 0, b"")]
+ROWS = [r + (4 * M, 0) for r in ROWS]                                   # V1, V2
+ROWS += [(0x001, 2 * M, 0, b"", 2 * M, 0x180000), (0x001, 2 * M, 0, b"", M, M), (0x251, 9 * M, 0, b"", 4 * M, 3),
+         (0x001, 2 * M, 0, b"", 0, M)]
+
+
+def bare(ngh, p, s, name, v1, v2, block=None):
+    h = bytearray(cc.header(b"NEO\x01", [p, s, 4, v1, v2, 4], None if block is None else [p, s, 4, v1, v2, 4], ngh,
+                            "", block or {}))
+    h[44:77] = name[:33].ljust(33, b"\0")
+    return bytes(h)
+
+
+lines = []
+for i, (ngh, p, s, name, v1, v2) in enumerate(ROWS):
+    parts = {"P": bytes(p), "S": bytes(s), "M": b"", "V1": bytes(v1), "V2": bytes(v2), "C": b""}
+    want = cartconv.settings_for(cartconv.Game(parts, "zz", None, ngh, "", name[:33].ljust(33, b"\0")))[0] or {}
+    write(f"q{i}.neo", bare(ngh, p, s, name, v1, v2))
+    lines.append((f"/t/q{i}.neo", want))
+write("qb.neo", bare(0x251, 9 * M, 0, b"", 4 * M, M, block={}))        # a block, even an empty one, wins
+lines.append(("/t/qb.neo", {}))
+for i, ngh in enumerate((0x266, 0x050)):        # no NGH number in the header: the core reads the one in P, at 0x108
+    p = bytearray(1024)
+    p[0x100:0x108] = b"EN-OEG\x00O"
+    p[0x108:0x10A] = struct.pack("<H", ngh)
+    parts = {"P": bytes(p), "S": b"", "M": b"", "V1": b"", "V2": b"", "C": b""}
+    want = cartconv.settings_for(cartconv.Game(parts, "zz", None, 0, "", bytes(33)))[0]
+    assert want, "the reference reads P's NGH number"
+    write(f"qp{i}.neo", bytes(cc.header(b"NEO\x01", [1024, 0, 0, 0, 0, 0], None, 0, "", {})) + bytes(p))
+    lines.append((f"/t/qp{i}.neo", want))
+write("qr.neo", bytes(cc.header(b"NEO\x01", [1024, 0, 0x80004, 0, 0, 0], None, 0x266, "", {})))
+lines.append(("/t/qr.neo", {}))                 # a refused file (M past its limit) writes nothing
+assert sum(bool(w) for _, w in lines) >= 20, "the reference gives the rows their registers"
+(run / "q.txt").write_text("".join(f"{f} {len(w)} " + " ".join(f"{k:x} {v:x}" for k, v in sorted(w.items())) + "\n"
+                                   for f, w in lines), newline="\n")

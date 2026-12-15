@@ -472,6 +472,41 @@ module tb_apf_loader;
         check_masks("after Reset Core, MVS/AES and a BIOS reload");
     endtask
 
+    // A second game over the first, without reloading the bitstream (slot 0 parameters 0x0D3): its first ROM write
+    // raises status[0] again, so its masks are rebuilt from its own writes. The BIOS slot must not do that.
+    task automatic test_new_game_rebuilds_masks();
+        int rises;
+        begin_test("test_new_game_rebuilds_masks");
+        check_masks("game A");
+        rises = status0_rises;
+        bfm.write32(32'h10A0_0000, 32'h0001_0203);      // BIOS: masks stay
+        expect_word(8'd0, 27'd0, 16'h0100);
+        expect_word(8'd0, 27'd2, 16'h0302);
+        repeat (6) @(posedge clk96);
+        if (status[0] !== 0 || status[14] !== 1) fail("BIOS write: status[0] low and status[14] high expected");
+        repeat (HOLD + 200) @(posedge clk74);
+        if (status0_rises != rises) fail("a BIOS write raised status[0]");
+        check_masks("after a BIOS write");
+
+        bfm.write32(32'h1000_0000, 32'h0001_0203);      // game B, a smaller one
+        repeat (6) @(posedge clk96);
+        if (status[0] !== 1) fail("a P ROM write did not raise status[0]");
+        expect_word(8'd4, 27'd0, 16'h0100);
+        expect_word(8'd4, 27'd2, 16'h0302);
+        bfm.write32(32'h10F8_FFFC, 32'h0);              // M1, V and C tops of game B
+        bfm.write32(32'h2000_FFFC, 32'h0);
+        for (int i = 0; i < 32; i++) bfm.write32(32'h4000_0F80 + 32'(i * 4), 32'h0);
+        repeat (HOLD + 1500) @(posedge clk74);
+        q48 = {};
+        q96 = {};
+        if (status0_rises != rises + 1) fail($sformatf("game B: status[0] rose %0d times", status0_rises - rises));
+        if (status[0] || status[14] || apf_core_reset) fail("game B: not released");
+        if (m_mask !== 27'hFFFF) fail($sformatf("game B: MROM_MASK %h", m_mask));
+        if (v1_mask !== 27'hFFFF) fail($sformatf("game B: V1ROM_MASK %h", v1_mask));
+        if (crom_mask !== 27'hFFF) fail($sformatf("game B: CROM_MASK %h", crom_mask));
+        if (p2_mask !== 27'h0) fail($sformatf("game B: P2ROM_MASK %h", p2_mask));
+    endtask
+
     // The menu: read, change its bits, write. Items 6 and 7 share 0x20C
     task automatic rmw(input logic [11:0] reg_addr, input logic [31:0] and_mask, input logic [31:0] or_bits);
         logic [31:0] addr = {20'hF0000, reg_addr}, w;
@@ -1420,6 +1455,7 @@ module tb_apf_loader;
         test_first_load_masks();
         test_cfg_defaults_zero();
         test_reset_keeps_masks();
+        test_new_game_rebuilds_masks();
         test_settings_read_modify_write();
         test_cfg_alias_overdrive();
         test_joystick_mapping();
@@ -1444,7 +1480,6 @@ module tb_apf_loader;
         test_ring_window_alias();
 
         if (dl_overflow) fail("dl_overflow");
-        if (status0_rises != 1) fail($sformatf("status[0] rose %0d times in the run", status0_rises));
         if (mem_sd.error_count != 0 || mem_c0.error_count != 0 || mem_c1.error_count != 0)
             fail($sformatf("memory model errors: %0d %0d %0d", mem_sd.error_count, mem_c0.error_count, mem_c1.error_count));
         if (errors != 0) $fatal(1, "%0d failures in %0d tests", errors, tests);

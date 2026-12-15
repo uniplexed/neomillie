@@ -656,7 +656,7 @@ def case_cdi_rejects(d):
 
 def case_install_hints(d):
     from cdconv.disc import install_hint
-    for tool in ("ffmpeg", "chdman"):
+    for tool in ("ffmpeg", "chdman", "lithogen"):
         for system in ("Windows", "Darwin", "Linux"):
             assert install_hint(tool, system), (tool, system)
 

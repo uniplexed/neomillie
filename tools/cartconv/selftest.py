@@ -11,7 +11,9 @@ Each case_* gets its own empty folder. The games are random bytes in the Darksof
 """
 import contextlib
 import io
+import os
 import random
+import stat
 import struct
 import sys
 import tempfile
@@ -196,15 +198,16 @@ QUIRKS = [      # NGH, size of P, size of S, name, the registers, None for nothi
     (0x047, 0, 0, b"", {0x410: 1}), (0x006, 0, 0, b"", {0x410: 2}),
     (0x263, 0, 524288, b"", {0x40C: 1}), (0x263, 0, 524289, b"", None), (0x263, 0, 0, b"", None),
     (0x253, P9, 0, b"", {0x40C: 1, 0x408: 2}), (0x253, P9, 0, NAME_A, {0x408: 3, 0x40C: 1}),
-    (0x253, P8, 0, b"", None), (0x253, P8, 0, NAME_A, None),
+    (0x253, P8, 0, b"", None), (0x253, P8, 0, NAME_A, {0x408: 3, 0x40C: 1}),
     (0x251, P9, 0, b"", {0x400: 1, 0x408: 1}), (0x251, P8, 0, b"", None),
-    (0x257, 0, 0, b"", {0x400: 1, 0x40C: 2, 0x408: 5}),
+    (0x257, P9, 0, b"", {0x400: 1, 0x40C: 2, 0x408: 5}), (0x257, P5, 0, b"", {0x40C: 2}),
+    (0x151, P9, 0, b"", {0x400: 1, 0x408: 1}), (0x151, P5, 0, b"", None),
     (0x271, P9, 0, b"", {0x40C: 2, 0x404: 1}), (0x271, P8, 0, b"", None),
     (0x055, 0, 0, b"", {0x400: 5}), (0x266, 0, 0, b"", {0x40C: 2}),
-    (0x256, P9, 0, b"", {0x40C: 1, 0x408: 4}), (0x256, P8, 0, b"", None),
+    (0x256, P9, 0, b"", {0x40C: 1, 0x408: 4}), (0x256, P8, 0, b"", None), (0x256, P5, 0, b"", {0x40C: 1}),
     (0x268, P8, 0, b"", {0x404: 1}), (0x268, P5, 0, b"", {0x500: 1}), (0x268, P9, 0, b"", None),
-    (0x269, P8, 0, b"", {0x40C: 2, 0x404: 1}), (0x269, P8, 0, NAME_S, {0x404: 1}), (0x269, P9, 0, b"", None),
-    (0x269, P9, 0, NAME_S, None),
+    (0x269, P8, 0, b"", {0x40C: 2, 0x404: 1}), (0x269, P8, 0, NAME_S, {0x404: 1}), (0x269, P9, 0, b"", {0x40C: 2, 0x404: 1}),
+    (0x269, P9, 0, NAME_S, {0x404: 1}),
     (0x008, 0, 0, b"", {0x504: 1}), (0x3E7, 0, 0, b"", {0x504: 1}), (0x999, 0, 0, b"", None), (0, 0, 0, b"", None),
 ]
 
@@ -242,6 +245,9 @@ def case_quirks(d):
 
 def case_settings_order(d):
     sf = cartconv.settings_for
+    # a game with its own V2 region, as other tools' .neo files hold NAM-1975: the V2 registers come from that file's
+    # sizes, over the ones the list gives for the Darksoft layout
+    assert sf(blank(stem="nam1975", v1=0x80000, v2=0x180000))[0] == {0x30C: 1, 0x310: 0x80000, 0x314: 0x1FFFFF}
     # 1. the file's own block, over the name and the NGH
     g = blank(stem="kof99", have={0x400: 3}, ngh=0x251)
     assert sf(g) == ({0x400: 3}, "file")
@@ -347,12 +353,12 @@ def case_find(d):
     make_zip(d / "root", "g", full)
     make_zip(d / "root", "junk", {"readme.txt": b"x"})
     got = [p.relative_to(d / "root").as_posix() for p in cartconv.find_games([d / "root"])]
-    assert got == ["a", "b/c", "g.zip", "notagame/deep", "x.neo", "y/z.MLZ"], got
+    assert got == ["a", "b/c", "g.zip", "junk.zip", "notagame/deep", "x.neo", "y/z.MLZ"], got      # junk.zip: a MAME set
     assert cartconv.find_games([d / "root/a"]) == [d / "root/a"], "a game given as a folder is one game"
     assert cartconv.find_games([d / "root/readme.txt", d / "root/junk.zip"]) == [d / "root/readme.txt", d / "root/junk.zip"], \
         "files given by name are taken as they are"
     assert cartconv.find_games([d / "root/x.neo", d / "root"])[0] == d / "root/x.neo" and \
-        len(cartconv.find_games([d / "root/x.neo", d / "root"])) == 6, "no game twice"
+        len(cartconv.find_games([d / "root/x.neo", d / "root"])) == 7, "no game twice"
     assert cartconv.find_games([d / "empty"]) == [d / "empty"], "a path that does not exist is left to convert"
 
 
@@ -434,6 +440,82 @@ def case_unknown_set(d):
     assert r.known and r.how == "file" and F.read_mlz(r.path.read_bytes())[1] == {0x400: 3}, "a file's own settings count"
     (d / "src/plain.neo").write_bytes(F.neo_bytes(PARTS, 0, "plain"))
     assert not cartconv.convert(d / "src/plain.neo", d / "o", "plain", "mlz").known
+
+
+def fake_lithogen(d):
+    """A lithogen that writes a known .neo for any set, says 'unknown romset' for 'nokind' and wants a -p for
+    'needsparent'; it notes the folder it was told to write in. Returns the program's path."""
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "fake.neo").write_bytes(F.neo_bytes(PARTS, 0x1234, "from lithogen", None))
+    script = d / "fake_lithogen.py"
+    script.write_text(f"""import shutil, sys, zlib
+CRC = zlib.crc32(b"parent rom")
+a = sys.argv[1:]
+out, zip_, parents = a[a.index("-o") + 1], a[-1], a.count("-p")
+name = zip_.replace("\\\\", "/").rsplit("/", 1)[1]
+open({str(d / "seen.txt")!r}, "a").write(out + "\\n")
+if name == "nokind.zip":
+    sys.exit(print(zip_ + ": unknown romset: unknown romset 'nokind'", file=sys.stderr) or 1)
+if name == "needsparent.zip" and not parents:
+    sys.exit(print(zip_ + ": missing ROM file: missing ROM: x.m1 (crc %08x) for set needsparent" % CRC, file=sys.stderr) or 1)
+shutil.copy({str(d / "fake.neo")!r}, out)
+""")
+    if os.name == "nt":
+        prog = d / "lithogen.cmd"
+        prog.write_text(f'@"{sys.executable}" "{script}" %*\r\n')
+    else:
+        prog = d / "lithogen"
+        prog.write_text(f"#!/bin/sh\nexec '{sys.executable}' '{script}' \"$@\"\n")
+        prog.chmod(prog.stat().st_mode | stat.S_IXUSR)
+    return prog
+
+
+def mame_zip(d, name):
+    d.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(d / f"{name}.zip", "w") as z:
+        z.writestr("201-p1.p1", b"x" * 64)
+    return d / f"{name}.zip"
+
+
+def case_mame_zip(d):
+    prog = fake_lithogen(d)
+    tools = {"lithogen": str(prog)}
+    z = mame_zip(d, "kof99")
+    assert not cartconv.is_game_zip(z) and cartconv.needs(z) == {"lithogen"} and cartconv.needs(make_zip(d, "g")) == set()
+    for fmt in ("mlz", "neo"):
+        r = cartconv.convert(z, d / "o", "k", fmt, tools=tools)
+        parts, settings = read_out(r, fmt)
+        assert parts == PARTS and r.known and r.how == "name" and settings == KOF99, (fmt, r, settings)
+    r = cartconv.convert(z, d / "o", "k", "darksoft", tools=tools)
+    assert read_out(r, "darksoft")[0] == PARTS
+    seen = [Path(x) for x in (d / "seen.txt").read_text().split()]
+    assert seen and not any(p.parent.exists() for p in seen), "lithogen's temp folder is removed"
+    assert not [p for p in (d / "o").iterdir() if p.name.startswith(".") or p.suffix == ".part"]
+    # the PATH is searched when no path is given
+    old = os.environ["PATH"]
+    os.environ["PATH"] = str(d) + os.pathsep + old
+    try:
+        assert F.read_any(cartconv.convert(z, d / "o2", "k", "neo").path.read_bytes())[0] == PARTS
+    finally:
+        os.environ["PATH"] = old
+    # a clone whose parent lithogen does not know gets the zip beside it that holds the missing ROM
+    mame_zip(d, "needsparent")
+    assert "lithogen failed" in raises(cartconv.convert, d / "needsparent.zip", d / "o", "np", "mlz", tools=tools)
+    with zipfile.ZipFile(d / "daddy.zip", "w") as dz:
+        dz.writestr("x.m1", b"parent rom")
+    assert cartconv.convert(d / "needsparent.zip", d / "o", "np", "mlz", tools=tools)
+    # lithogen's own message comes through; nothing is left behind
+    bad = mame_zip(d, "nokind")
+    e = raises(cartconv.convert, bad, d / "o3", "nk", "mlz", tools=tools)
+    assert e and "nokind.zip" in e and "unknown romset 'nokind'" in e and "lithogen" in e, e
+    assert not (d / "o3").exists() or leftovers(d / "o3") == []
+    # no lithogen: a clear error naming it and where to get it
+    os.environ["PATH"] = str(d / "empty")
+    try:
+        e = raises(cartconv.convert, z, d / "o4", "k", "mlz")
+    finally:
+        os.environ["PATH"] = old
+    assert e and "lithogen" in e and "github.com/carmiker/lithogen" in e, e
 
 
 def case_overwrite(d):
@@ -560,7 +642,7 @@ def case_refusals(d):
     (src / "pdir/readme.txt").write_bytes(b"x")
     cases = [("junk.mlz", "not an LZMA stream"), ("cut.neo", "size does not match the header"),
              ("random.mlz", "not a .neo or an .mlz"), ("text.txt", "not a game this converter reads"), ("fake.zip", "not a zip"),
-             ("empty.zip", "no game files"), ("emptydir", "no game files"), ("missing.neo", "No such file"),
+             ("empty.zip", "lithogen"), ("emptydir", "no game files"), ("missing.neo", "No such file"),
              ("pdir", "no game files")]
     for name, why in cases:
         m = raises(cartconv.convert, src / name, d / "o", "G", "mlz")

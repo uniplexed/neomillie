@@ -6,7 +6,7 @@
 					"name": "Game",
 					"id": 0,
 					"required": true,
-					"parameters": "0x1D3",
+					"parameters": "0x0D3",
 					"extensions": [
 						"json", "neo", "mlz"
 					]
