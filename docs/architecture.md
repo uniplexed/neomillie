@@ -201,7 +201,8 @@ After a failed check the shim writes nothing more to the engine. The engine time
 own `IDLE`, 2^28 `CLK_96M` clocks), releases the console untouched and answers err. A stream that ends early leaves a
 partial state, as a cut raw load does. The engine also refuses a wrong tag. A save from a different build of the
 netlist therefore does not load, including one with a renumbered block in `neogeo_pocket.sv`. 0.6.1's saves do not load
-in 0.6.2.
+in 0.6.2. 0.6.2's load in 0.6.3: `tools/ss_gen.py --order-like` keeps the chain order of the last release's maps in
+`tools/ss_order/`, so the tag stays the same.
 
 #### Sizes and times measured on the Pocket
 
@@ -214,8 +215,8 @@ From `docs/hw-tests.md`, firmware 3.0; the raw blob takes about 32 s:
 | The King of Fighters '99 | 2,986,812 bytes | 38.9% | 13.1 s |
 
 The 4.4 s per MB is the probe's measure. The compression before the done was 2.76 to 2.78 s in simulation on two of
-those blobs (3.04 s on data that does not compress), so a save is about 16 s for the KOF '99 one. The owner reported
-that it works and feels quicker; it was not timed with a stopwatch. The engine's reads set a lower bound for the compression: about 1.9 million words at 1.19 us is about 2.3 s
+those blobs (3.04 s on data that does not compress), so a save is about 16 s for the KOF '99 one. In testing it worked
+and felt quicker; it was not timed. The engine's reads set a lower bound for the compression: about 1.9 million words at 1.19 us is about 2.3 s
 (computed). The release notes give 3 to 3.6 MB. Load times were
 not measured on the Pocket; the probe saw the Pocket write about three times faster than it reads.
 

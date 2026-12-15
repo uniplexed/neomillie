@@ -43,6 +43,16 @@ Every run is in [hw-tests.md](hw-tests.md), the log of hardware tests. Known iss
 With 0.6.2, from `.mlz` files: Puzzle De Pon, NAM-1975, The King of Fighters '98, The King of Fighters '99 and Metal Slug
 5. Pulstar also runs from an `.mlcd` disc on the CD core, with save states and with Fast Loading on and off.
 
+### 0.6.3
+
+- Cartridge core, `.neo` files from other tools: eight made by lithogen 0.1.0 from MAME sets (Metal Slug, NAM-1975, The
+  King of Fighters '97 and '99, Garou, Metal Slug 5, SVC Chaos, Puzzle De Pon! R!) and three from a Geolith set (The
+  King of Fighters 2000, Metal Slug 3, Ghost Pilots). Each one runs, taking its settings from the file's header.
+- Cartridge core, changing games from the menu: between `.mlz`, `.neo` and Darksoft games in any order, also right after a
+  memory card save (once that change stopped at 15 %, a known issue in the [README](../README.md)).
+- Both cores: a save state of 2020 Super Baseball made with 0.6.2 loads in 0.6.3.
+- CD core: every disc of the test set runs with Fast Loading on, and the disc's music plays with Fast Loading off.
+
 ### BIOS for the cartridge core
 
 | File | State |

@@ -2,7 +2,7 @@
 
 [English](manual.md) | [Español](manual.es.md) | [Français](manual.fr.md) | [Deutsch](manual.de.md) | [Italiano](manual.it.md) | [日本語](manual.ja.md)
 
-Analogue Pocket 用の NeoMillie と NeoMillieCD 0.6.0 のマニュアルです。
+Analogue Pocket 用の NeoMillie と NeoMillieCD 0.6.3 のマニュアルです。
 
 NeoMillie は、Analogue Pocket でネオジオのゲームを遊ぶためのコアです。MiSTer プロジェクトのネオジオの RTL を移植しています。カートリッジのゲームは NeoMillie で家庭用 (AES) または業務用基板 (MVS) として動かし、ネオジオCDのディスクは NeoMillieCD で動かします。どちらも openFPGA のコアです。BIOS、ゲーム、ディスクはご自身で用意してください。
 
@@ -242,9 +242,9 @@ lithogen を自分で実行し、できた `.neo` ファイルを `Assets/ng/uni
 
     lithogen -o out/ "MAME の romset へのパス"
 
-バージョン 0.1.0 を 170 個の MAME の zip で試しました:
+lithogen 0.1.0 は 170 個の MAME の zip でテストされています:
 
-- 157 個が `.neo` ファイルになり、同じゲームについて他のツールが作ったファイルと同一でした。そのうち 8 個 (暗号化されたものを含む: The King of Fighters '97 と '99、Garou、Metal Slug と Metal Slug 5、SNK vs. Capcom、NAM-1975、Puzzle De Pon! R!) は Pocket で実際に遊びました。
+- 157 個が `.neo` ファイルになり、同じゲームについて他のツールが作ったファイルと同一でした。そのうち 8 個 (暗号化されたものを含む: The King of Fighters '97 と '99、Garou、Metal Slug と Metal Slug 5、SNK vs. Capcom、NAM-1975、Puzzle De Pon! R!) は Pocket でテストされています。
 - 12 個は lithogen が対応していないセットのためスキップされました。その大半はホームブリューです。
 - Puzzle De Pon! R! は親の zip を `-p` で指定する必要があります:
   `lithogen -p puzzledp.zip -o out/ puzzldpr.zip`.
@@ -290,7 +290,7 @@ MAME のセットと暗号化された `.neo` は読み込めません ([MAME �
 - データが復号済みであること。MiSTer や NeoSD が使う形式です。暗号化されたデータが残っているファイルは動きません。
 - コアのサイズの範囲内であること: プログラム 9 MB、fix ROM と Z80 ROM がそれぞれ 512 KB、サウンド 16 MB (ADPCM-A と B の合計)、グラフィック 64 MB。
 
-Pocket では、lithogen で作った 8 個のファイル ([MAME のセット](#mame-のセット) に一覧あり) と、Geolith のセットから作った 3 個 (SMA なしの The King of Fighters 2000 と Metal Slug 3、および Ghost Pilots) を試しました。
+lithogen で作った 8 個のファイル ([MAME のセット](#mame-のセット) に一覧あり) と、Geolith のセットから作った 3 個 (SMA なしの The King of Fighters 2000 と Metal Slug 3、および Ghost Pilots) が Pocket でテストされています。
 
 コアは、ファイルのヘッダー (カタログ番号、サイズ、名前) から各ゲームの保護の設定を読み取ります。これは MiSTer と同じです。MiSTer の表にないファイルも扱えます。SMA チップのないバージョンの Metal Slug 3 と The King of Fighters 2000、韓国版の The King of Fighters '99、9 MB の SVC Chaos PCB セットです。ヘッダーにカタログ番号がない場合は、コアがプログラムから読み取ります。
 
@@ -307,7 +307,7 @@ Pocket では、lithogen で作った 8 個のファイル ([MAME のセット](
 
 ### ファイルを他の場所で使う
 
-変換ツールか `cart_convert.py` で作った `.neo` は、他の `.neo` ファイルと同じ構造です。NeoMillie は設定をヘッダーの一部に保存しますが、MiSTer はその部分を読みません。これらのファイルを MiSTer や NeoSD で試したことはありません。
+変換ツールか `cart_convert.py` で作った `.neo` は、他の `.neo` ファイルと同じ構造です。NeoMillie は設定をヘッダーの一部に保存しますが、MiSTer はその部分を読みません。これらのファイルは MiSTer や NeoSD ではテストされていません。
 
 `.mlz` は NeoMillie だけが読み、ゲームプラグインは `.mlz` ファイルを作ります。他の機器向けのファイルを作るには、変換ツールか `--format neo` を付けたスクリプトを使ってください。どちらも `.mlz` を `.neo` に戻せます:
 
@@ -325,7 +325,7 @@ Pocket では、lithogen で作った 8 個のファイル ([MAME のセット](
 
 変換ツールは元のファイルを変更せずに読み取り、ディスクごとに、1つの CUE と1つの BIN を入れたフォルダーを書き出します。各ディスクはいったん一時的な名前で書き込み、完成してから正式な名前に変えます。そのため、書き出し先には完成したディスクだけが並びます。書き出し先にすでにあるディスクは、上書きを指定しない限りスキップします。`MODE2` のトラックと、複数のセッションを持つディスクは受け付けませんが、ネオジオCDのゲームはどちらも使っていません。
 
-ウィンドウで *Compressed* をオンにするか、スクリプトで `--mlcd` を指定すると、各ディスクは BIN の代わりに1つの `.mlcd` になります。実際に測った3枚のディスクは、元のサイズの半分から3分の2になりました。音楽も、ゲームが読むデータも、すべて保たれます。Fast Loading は BIN と同じように使えます。変換ツールはまず BIN を書き出してから圧縮し、`.mlcd` を1セクターずつ BIN と照合してから BIN を削除します。そのため、ディスクの変換中は、書き出し先に両方が入る空き容量が必要です。`.mlcd` を読めるのは NeoMillieCD コアだけです。ほかのコアやエミュレーターには BIN を残しておいてください。
+ウィンドウで *Compressed* をオンにするか、スクリプトで `--mlcd` を指定すると、各ディスクは BIN の代わりに1つの `.mlcd` になります。測定した3枚のディスクは、元のサイズの半分から3分の2になりました。音楽も、ゲームが読むデータも、すべて保たれます。Fast Loading は BIN と同じように使えます。変換ツールはまず BIN を書き出してから圧縮し、`.mlcd` を1セクターずつ BIN と照合してから BIN を削除します。そのため、ディスクの変換中は、書き出し先に両方が入る空き容量が必要です。`.mlcd` を読めるのは NeoMillieCD コアだけです。ほかのコアやエミュレーターには BIN を残しておいてください。
 
 この圧縮には [MillieLZ](https://github.com/uniplexed/millielz) を使っています。Pocket の FPGA コアのために私たちが作ったもので、ほかのコアでも使えます。
 
@@ -418,7 +418,7 @@ Neo Geo Overdrive コアのセーブデータは、このコアでは読み込�
 
 どちらのコアも Pocket 本体のセーブステートに対応しています。Pocket のメニューで Save State を選ぶとゲームをその場で保存でき、Load State でその場面に戻れます。ステートにはゲーム名が付きます。CD版コアでは、Disc の項目で選んだディスクの名前になります。
 
-ステートの保存と読み込みの間、ゲームは止まります。CD版コアのステートは、試したゲームでは 3 から 3.6 MB で、保存や読み込みには少し時間がかかります。ディスクの音楽はいったん止まって、あとで戻ります。カートリッジ版コアのステートははるかに小さくなります。0.6.1 で作ったステートは、0.6.2 では読み込めません。
+ステートの保存と読み込みの間、ゲームは止まります。CD版コアのステートは、テストしたゲームでは 3 から 3.6 MB で、保存や読み込みには少し時間がかかります。ディスクの音楽はいったん止まって、あとで戻ります。カートリッジ版コアのステートははるかに小さくなります。0.6.2 で作ったステートは 0.6.3 で読み込めます。0.6.1 で作ったステートは、0.6.2 以降では読み込めません。
 
 ステートが持っているのは本体の状態で、SDカードのファイルはそのままです。同じゲームで、CD版コアでは同じディスクで読み込んでください。ゲーム自身のセーブは、前述のとおり書き込まれます。
 

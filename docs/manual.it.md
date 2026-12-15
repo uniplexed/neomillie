@@ -2,7 +2,7 @@
 
 [English](manual.md) | [Español](manual.es.md) | [Français](manual.fr.md) | [Deutsch](manual.de.md) | [Italiano](manual.it.md) | [日本語](manual.ja.md)
 
-Per NeoMillie e NeoMillieCD 0.6.0 su Analogue Pocket.
+Per NeoMillie e NeoMillieCD 0.6.3 su Analogue Pocket.
 
 NeoMillie fa girare i giochi Neo Geo su Analogue Pocket. È portato dall'RTL del Neo Geo del progetto MiSTer. Con
 NeoMillie giochi ai titoli su cartuccia, come console domestica (AES) o come scheda arcade (MVS), e con NeoMillieCD ai
@@ -330,11 +330,11 @@ con il plugin dei giochi o con il convertitore:
 
     lithogen -o out/ "percorso/del/romset MAME"
 
-Abbiamo provato la versione 0.1.0 su 170 zip di MAME:
+La versione 0.1.0 di lithogen è stata provata su 170 zip di MAME:
 
 - 157 sono diventati file `.neo`, identici a quelli di altri strumenti per gli stessi giochi. Otto di questi, anche cifrati
   (The King of Fighters '97 e '99, Garou, Metal Slug e Metal Slug 5, SNK vs. Capcom, NAM-1975, Puzzle De Pon! R!), sono stati
-  giocati su una Pocket.
+  provati sulla Pocket.
 - 12 sono stati saltati perché lithogen non conosce quei set, per la maggior parte homebrew.
 - Puzzle De Pon! R! ha bisogno dello zip padre, indicato con `-p`, quando esegui lithogen da solo:
   `lithogen -p puzzledp.zip -o out/ puzzldpr.zip`.
@@ -398,7 +398,7 @@ rispettare due condizioni:
 - Rientra nelle dimensioni del core: 9 MB di programma, 512 KB ciascuna per la ROM fix e per la ROM dello Z80, 16 MB di
   suono (ADPCM-A e B insieme) e 64 MB di grafica.
 
-Su una Pocket abbiamo provato otto file creati con lithogen (elencati in [Set MAME](#set-mame)) e tre da un set Geolith
+Sulla Pocket sono stati provati otto file creati con lithogen (elencati in [Set MAME](#set-mame)) e tre da un set Geolith
 (The King of Fighters 2000 e Metal Slug 3 senza SMA, e Ghost Pilots).
 
 Il core prende le impostazioni di protezione di ogni gioco dall'intestazione del file (il numero di catalogo, le dimensioni
@@ -423,7 +423,7 @@ questi nomi.
 ### Usare i tuoi file altrove
 
 Un `.neo` creato dal convertitore o da `cart_convert.py` ha la stessa struttura degli altri file `.neo`. NeoMillie tiene le
-sue impostazioni in una parte dell'intestazione che MiSTer non legge. Non abbiamo provato questi file su un MiSTer o su una
+sue impostazioni in una parte dell'intestazione che MiSTer non legge. Questi file non sono stati provati su un MiSTer o su una
 NeoSD.
 
 Un `.mlz` è letto solo da NeoMillie, e il plugin dei giochi scrive file `.mlz`. Per creare file per un altro dispositivo,
@@ -451,7 +451,7 @@ disco già presente nella destinazione, a meno che tu non chieda di sovrascriver
 con più di una sessione, che i giochi Neo Geo CD non usano.
 
 Con *Compressed* nella finestra, o `--mlcd` per lo script, un disco diventa un solo `.mlcd` al posto del BIN. I tre dischi
-che abbiamo misurato sono scesi tra la metà e i due terzi della loro dimensione. Si conserva tutto ciò che il gioco legge,
+misurati sono scesi tra la metà e i due terzi della loro dimensione. Si conserva tutto ciò che il gioco legge,
 musica compresa. Fast Loading funziona come con un BIN. Il
 convertitore scrive prima il BIN, lo comprime, confronta il `.mlcd` con esso settore per settore e poi lo cancella, quindi
 la destinazione deve avere spazio per entrambi mentre converte un disco. Solo il core NeoMillieCD legge i `.mlcd`: tieni
@@ -579,9 +579,9 @@ Entrambi i core supportano i save state propri della Pocket. Scegli Save State n
 gioco esattamente dov'è, e Load State per tornarci. Lo stato prende il nome del gioco; nel core CD, quello del disco
 scelto nella voce Disc.
 
-Mentre uno stato viene salvato o caricato il gioco si ferma. Lo stato del core CD pesa da 3 a 3,6 MB nei giochi che
-abbiamo provato, e salvarlo o caricarlo richiede un po' di tempo; la musica del disco tace per poi riprendere. Lo stato
-del core per cartucce è molto più piccolo. Gli stati creati con la 0.6.1 non si caricano nella 0.6.2.
+Mentre uno stato viene salvato o caricato il gioco si ferma. Lo stato del core CD pesa da 3 a 3,6 MB nei giochi
+provati, e salvarlo o caricarlo richiede un po' di tempo; la musica del disco tace per poi riprendere. Lo stato
+del core per cartucce è molto più piccolo. Gli stati creati con la 0.6.2 si caricano nella 0.6.3. Quelli creati con la 0.6.1 non si caricano dalla 0.6.2 in poi.
 
 Uno stato contiene il contenuto della console e lascia com'erano i file della scheda SD: caricalo con lo stesso gioco e,
 nel core CD, con lo stesso disco. Il salvataggio proprio del gioco viene scritto come descritto sopra.

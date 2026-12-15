@@ -2,7 +2,7 @@
 
 [English](manual.md) | [Español](manual.es.md) | [Français](manual.fr.md) | [Deutsch](manual.de.md) | [Italiano](manual.it.md) | [日本語](manual.ja.md)
 
-Für NeoMillie und NeoMillieCD 0.6.0 auf dem Analogue Pocket.
+Für NeoMillie und NeoMillieCD 0.6.3 auf dem Analogue Pocket.
 
 Mit NeoMillie spielst du Neo-Geo-Spiele auf dem Analogue Pocket. Der Core ist vom Neo-Geo-RTL des MiSTer-Projekts
 portiert. Mit NeoMillie laufen Cartridge-Spiele wahlweise als Heimkonsole (AES) oder als Arcade-Platine (MVS), mit
@@ -338,11 +338,11 @@ mit dem Spiele-Plugin oder dem Konverter komprimieren:
 
     lithogen -o out/ "Pfad/zum/MAME-Romset"
 
-Wir haben Version 0.1.0 mit 170 MAME-Zips getestet:
+lithogen 0.1.0 wurde mit 170 MAME-Zips getestet:
 
 - 157 wurden zu `.neo`-Dateien, identisch mit denen anderer Werkzeuge für dieselben Spiele. Acht davon, auch verschlüsselte
   (The King of Fighters '97 und '99, Garou, Metal Slug und Metal Slug 5, SNK vs. Capcom, NAM-1975, Puzzle De Pon! R!),
-  wurden auf einer Pocket gespielt.
+  wurden auf dem Pocket getestet.
 - 12 wurden übersprungen, weil lithogen diese Sets nicht kennt; die meisten sind Homebrew.
 - Puzzle De Pon! R! braucht seinen Eltern-Zip, wenn du lithogen selbst ausführst, angegeben mit `-p`:
   `lithogen -p puzzledp.zip -o out/ puzzldpr.zip`.
@@ -407,7 +407,7 @@ und wähle sie aus. Dafür müssen zwei Bedingungen erfüllt sein:
 - Sie liegt innerhalb der Größen des Cores: 9 MB Programm, je 512 KB Fix- und Z80-ROM, 16 MB Sound (ADPCM-A und B
   zusammen) und 64 MB Grafik.
 
-Auf einer Pocket haben wir acht Dateien von lithogen getestet (aufgeführt unter [MAME-Sets](#mame-sets)) und drei aus
+Auf dem Pocket wurden acht Dateien von lithogen getestet (aufgeführt unter [MAME-Sets](#mame-sets)) und drei aus
 einem Geolith-Set (The King of Fighters 2000 und Metal Slug 3 ohne SMA sowie Ghost Pilots).
 
 Der Core übernimmt die Kopierschutz-Einstellungen jedes Spiels aus dem Header der Datei (Katalognummer, Größen und Name),
@@ -432,8 +432,8 @@ lithogen schreibt diese Namen.
 ### Deine Dateien anderswo verwenden
 
 Eine `.neo`-Datei vom Konverter oder von `cart_convert.py` hat denselben Aufbau wie andere `.neo`-Dateien. NeoMillie
-speichert seine Einstellungen in einem Teil des Headers, den MiSTer nicht liest. Wir haben diese Dateien nicht auf einem
-MiSTer oder einer NeoSD ausprobiert.
+speichert seine Einstellungen in einem Teil des Headers, den MiSTer nicht liest. Diese Dateien wurden nicht auf einem
+MiSTer oder einer NeoSD getestet.
 
 Eine `.mlz`-Datei liest nur NeoMillie, und das Spiele-Plugin schreibt `.mlz`-Dateien. Um Dateien für ein anderes Gerät zu
 erstellen, verwende den Konverter oder das Skript mit `--format neo`. Beide wandeln eine `.mlz`-Datei auch wieder in eine
@@ -462,8 +462,8 @@ am Ziel nur vollständige Discs. Eine Disc, die schon am Ziel liegt, überspring
 lässt sie überschreiben. `MODE2`-Spuren und Discs mit mehr als einer Session lehnt er ab; Spiele für das Neo Geo CD
 verwenden beides nicht.
 
-Mit *Compressed* im Fenster oder `--mlcd` beim Skript wird eine Disc zu einer `.mlcd` statt einer BIN. Die drei Discs, die
-wir gemessen haben, kamen auf die Hälfte bis zwei Drittel ihrer Größe. Die Musik und alles, was das Spiel von der
+Mit *Compressed* im Fenster oder `--mlcd` beim Skript wird eine Disc zu einer `.mlcd` statt einer BIN. Die drei
+gemessenen Discs kamen auf die Hälfte bis zwei Drittel ihrer Größe. Die Musik und alles, was das Spiel von der
 Disc liest, bleibt erhalten. Fast Loading funktioniert wie mit einer BIN. Der
 Konverter schreibt zuerst die BIN, komprimiert sie, vergleicht die `.mlcd` Sektor für Sektor mit ihr und löscht sie dann.
 Während eine Disc konvertiert wird, braucht das Ziel also Platz für beide. Nur der Core NeoMillieCD liest
@@ -595,9 +595,9 @@ Beide Cores unterstützen die Save States der Pocket selbst. Wähle im Menü der
 dort zu sichern, wo es steht, und Load State, um dorthin zurückzukehren. Der Stand trägt den Namen des Spiels; im
 CD-Core den der Disc, die du im Eintrag Disc gewählt hast.
 
-Beim Speichern und Laden eines Stands hält das Spiel an. Der Stand des CD-Cores ist in den Spielen, die wir ausprobiert
-haben, 3 bis 3,6 MB groß, und das Speichern oder Laden dauert eine Weile; die Musik der Disc verstummt und kehrt danach
-zurück. Der Stand des Cartridge-Cores ist viel kleiner. Mit 0.6.1 erstellte Stände lassen sich in 0.6.2 nicht laden.
+Beim Speichern und Laden eines Stands hält das Spiel an. Der Stand des CD-Cores ist in den getesteten Spielen
+3 bis 3,6 MB groß, und das Speichern oder Laden dauert eine Weile; die Musik der Disc verstummt und kehrt danach
+zurück. Der Stand des Cartridge-Cores ist viel kleiner. Mit 0.6.2 erstellte Stände lassen sich in 0.6.3 laden. Mit 0.6.1 erstellte lassen sich ab 0.6.2 nicht laden.
 
 Ein Stand enthält den Inhalt der Konsole und lässt die Dateien auf der SD-Karte, wie sie sind: Lade ihn mit demselben
 Spiel und im CD-Core mit derselben Disc. Der eigene Spielstand des Spiels wird wie oben beschrieben geschrieben.

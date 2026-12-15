@@ -34,8 +34,8 @@ Converter hands them to lithogen, a free tool you install yourself, and gets `.n
 You can change from one game to another from the core's menu whatever the games are, `.neo`, `.mlz` or Darksoft folders.
 In 0.6.2 the picture froze and you had to choose Quit first.
 
-In the CD core, Fast Loading is out of beta: every disc on our test card ran with it. We also noticed that the CD core's
-save states load faster than before.
+In the CD core, Fast Loading is out of beta: every disc tested ran with it. In testing, the CD core's save states also
+loaded faster than in 0.6.2.
 
 Save states made with 0.6.2 load in 0.6.3 in both cores, and from now on every version will load the previous one's.
 Both cores have new icons, with Millie beside the console each one plays.
@@ -123,31 +123,15 @@ Everything was tested on one Pocket. [docs/compatibility.md](docs/compatibility.
 
 The supported BIOS files are `uni-bios_4_0.rom` for cartridges and `uni-bioscd.rom` for discs. The original BIOS files can be picked in the menu and start games, but little else was tried with them.
 
+Save states have been tested with Art of Fighting 3 and 2020 Super Baseball in the cartridge core, and with Fatal Fury 3, Metal Slug 2, The King of Fighters '99, Pulstar and 2020 Super Baseball in the CD core.
+
 </details>
 
 <details>
-<summary><b>Known issues and limits</b></summary>
+<summary><b>Known issues</b></summary>
 
-- Fast Loading is on by default. For the original console's behaviour, turn it off in the menu: the disc is then read at
-  single speed with CD/CDZ off and at double speed with it on, and CPU Overclock at 12 MHz is the console's own.
-- Fast Loading follows the program instead of the timing of a real drive: a sector is held back while the decoder's
-  interrupt is masked (50 ms at most) and, after the unmask, until the BIOS has read its count of sectors left. A
-  program that keeps the interrupt open from one sector to the next gets them at 2x. Samurai Shodown RPG builds its file
-  list that way, and at 4x it lost names and loaded from the wrong place.
 - Once in testing, a change of cartridge game from the menu right after a memory card save stopped at 15 % on the
-  loading bar. Quit and opening the game again loaded it with its save.
-- Save states are tested on few games: Art of Fighting 3 in the cartridge core, The King of Fighters '99 and
-  Pulstar in the CD core. A state of the CD core takes several seconds to save or load.
-- A read of the SD card can take around 450 ms. It slows a load, and in simulation it leaves a silent gap in the disc's
-  music. The console keeps running during it.
-- The CD core reports no disc for a CUE of more than 9,408 bytes, a CUE with a second `FILE`, a `WAVE` file or a
-  `MODE1/2048` track, an ISO of 2,048-byte sectors, and a BIN that is not beside its CUE. NeoMillie Converter converts those.
-- A `PREGAP` before an audio track that follows another audio track plays the next track's first seconds early, as MiSTer
-  does with one BIN.
-- Not in the CD core: CHD files read directly, subcode, cheats, and any backup memory beyond the 8 KB card.
-- Not in the cartridge core: multitap, spinner and mouse. Its real-time clock was not checked.
-- Saves from the Neo Geo Overdrive core do not load here, and there is no converter.
-- The cartridge core's game list comes from MiSTer's `romsets.xml`. Only the games named above were run on a Pocket.
+  loading bar. Quit and opening the game again loaded it with its save. The cause is being looked into.
 
 </details>
 

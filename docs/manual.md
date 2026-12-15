@@ -2,7 +2,7 @@
 
 [English](manual.md) | [Español](manual.es.md) | [Français](manual.fr.md) | [Deutsch](manual.de.md) | [Italiano](manual.it.md) | [日本語](manual.ja.md)
 
-For NeoMillie and NeoMillieCD 0.6.0 on the Analogue Pocket.
+For NeoMillie and NeoMillieCD 0.6.3 on the Analogue Pocket.
 
 NeoMillie plays Neo Geo games on the Analogue Pocket. It is ported from the MiSTer project's Neo Geo RTL, which
 recreates the console's chips in the FPGA. NeoMillie plays cartridge games as a home console (AES) or an arcade board
@@ -316,11 +316,11 @@ the games plugin or the converter:
 
     lithogen -o out/ "path/to/MAME romset"
 
-We tried version 0.1.0 on a set of 170 MAME zips:
+lithogen 0.1.0 was tested on 170 MAME zips:
 
 - 157 became `.neo` files, identical to other tools' files for the same games. Eight of them, encrypted ones included
   (The King of Fighters '97 and '99, Garou, Metal Slug and Metal Slug 5, SNK vs. Capcom, NAM-1975, Puzzle De Pon! R!),
-  were played on a Pocket.
+  were tested on the Pocket.
 - 12 were skipped because lithogen does not know those sets, most of them homebrew.
 - Puzzle De Pon! R! needs its parent zip named when you run lithogen yourself:
   `lithogen -p puzzledp.zip -o out/ puzzldpr.zip`.
@@ -381,8 +381,8 @@ two conditions:
 - It is within the core's sizes: 9 MB of program, 512 KB each of fix and Z80 ROM, 16 MB of sound (ADPCM-A and B
   together) and 64 MB of graphics.
 
-On a Pocket we have tried eight files made by lithogen (listed under [MAME sets](#mame-sets)) and three from a Geolith
-set (The King of Fighters 2000 and Metal Slug 3 without SMA, and Ghost Pilots).
+Eight files made by lithogen (listed under [MAME sets](#mame-sets)) and three from a Geolith set (The King of Fighters
+2000 and Metal Slug 3 without SMA, and Ghost Pilots) have been tested on the Pocket.
 
 The core takes each game's protection settings from the file's header (the catalogue number, the sizes and the name), as
 MiSTer does. It also handles some files that MiSTer's table misses: Metal Slug 3 and The King of Fighters 2000 in their
@@ -406,7 +406,7 @@ those names.
 ### Using your files elsewhere
 
 A `.neo` made by the converter or by `cart_convert.py` has the same layout as other `.neo` files. NeoMillie keeps its
-settings in a part of the header that MiSTer does not read. We have not tried these files on a MiSTer or a NeoSD.
+settings in a part of the header that MiSTer does not read. These files have not been tested on a MiSTer or a NeoSD.
 
 An `.mlz` is read by NeoMillie only, and the games plugin writes `.mlz` files. To make files for another device, use the
 converter or the script with `--format neo`. Both also turn an `.mlz` back into a `.neo`:
@@ -433,7 +433,7 @@ already at the destination is skipped unless you ask to overwrite it. It refuses
 one session, which Neo Geo CD games do not use.
 
 With *Compressed* in the window, or `--mlcd` for the script, a disc becomes one `.mlcd` in place of the BIN. The three
-discs we measured came to between half and two thirds of their size. Everything the game reads or plays is kept, the
+discs measured came to between half and two thirds of their size. Everything the game reads or plays is kept, the
 music included. Fast Loading works as with a BIN. The converter writes the
 BIN first, compresses it, checks the `.mlcd` against it sector by sector and then removes it, so the destination needs
 room for both while a disc is converted. Only the NeoMillieCD core reads `.mlcd` files: keep the BIN for other cores and
@@ -558,9 +558,9 @@ Both cores support the Pocket's own save states. Choose Save State in the Pocket
 it is, and Load State to come back to it. The state is named after the game; on the CD core, after the disc picked on
 the Disc entry.
 
-While a state is saved or loaded the game stops. The CD core's state is 3 to 3.6 MB in the games we tried, and saving or
+While a state is saved or loaded the game stops. The CD core's state is 3 to 3.6 MB in the games tested, and saving or
 loading one takes a while; the disc's music goes quiet and returns afterwards. The cartridge core's state is far smaller.
-States made with 0.6.1 do not load in 0.6.2.
+States made with 0.6.2 load in 0.6.3. States made with 0.6.1 do not load in 0.6.2 or later.
 
 A state holds the console's contents and leaves the files on the SD card as they are: load it with the same game, and
 on the CD core with the same disc. The game's own save is written as described above.
